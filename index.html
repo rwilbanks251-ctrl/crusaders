@@ -50,10 +50,11 @@ nav button{flex:1 1 0;min-width:0;text-align:center;background:none;border:0;col
 nav button[aria-selected="true"]{color:#fff;border-bottom-color:var(--carnage)}
 nav .buzztab{color:var(--orange)}
 @media (max-width:640px){
-  nav button{font-size:11px;letter-spacing:.03em;padding:14px 1px 11px}
+  nav{flex-wrap:wrap}
+  nav button{flex:0 0 25%;font-size:12px;letter-spacing:.04em;padding:11px 1px 9px}   /* 8 tabs = two rows of 4 on phones */
   nav button .n{display:none}
 }
-@media (max-width:350px){nav button{font-size:10px;letter-spacing:0}}
+@media (max-width:350px){nav button{font-size:11px;letter-spacing:0}}
 /* bottom: logo footer */
 .site-foot{background:#000;color:#efeaf0;display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:26px 16px calc(26px + env(safe-area-inset-bottom,0px));margin-top:8px}
@@ -301,6 +302,39 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
 .loginbox b{font-family:var(--f-cond);letter-spacing:.04em}
 @media (max-width:480px){.row{grid-template-columns:1fr}.event{grid-template-columns:60px 1fr}}
 @media (prefers-reduced-motion:no-preference){.btn,.rsvp button,nav button,.marks button{transition:background-color .15s,color .15s,border-color .15s}}
+/* chat */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.chat{display:flex;flex-direction:column;gap:6px;max-height:calc(100dvh - 260px);min-height:240px;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px}
+.msg{max-width:82%;align-self:flex-start;display:flex;flex-direction:column;gap:2px}
+.msg.mine{align-self:flex-end;align-items:flex-end}
+.msg .who2{font-family:var(--f-cond);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.msg .bub{background:var(--surface-2);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.mine .bub{background:var(--carnage);color:#fff;border-radius:14px 14px 4px 14px}
+.msg .tm2{font-size:11px;color:var(--muted)}
+.msg .tm2 button{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:11px;cursor:pointer;padding:0 0 0 6px}
+.chatday{align-self:center;font-family:var(--f-cond);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:6px 0 2px}
+.chatbar{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.chatbar textarea{flex:1;min-height:44px;max-height:140px;resize:none}
+/* G15 */
+nav .g15tab{color:var(--carnage)}
+nav .g15tab[aria-selected="true"]{color:#fff}
+.games{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 6px}
+.games button{background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:14px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);font:inherit;min-width:0;cursor:pointer}
+.games button:disabled{cursor:default;opacity:1}
+.games .gn{font-family:var(--f-display);font-size:28px;line-height:1;color:var(--carnage)}
+.games .gp{font-family:var(--f-cond);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;text-align:center;overflow-wrap:anywhere;color:var(--muted)}
+.games button.set{border-color:var(--carnage)}
+.games button.set .gp{color:var(--ink)}
+@media (max-width:480px){.games{gap:5px}.games button{padding:12px 2px}.games .gn{font-size:22px}.games .gp{font-size:11px}}
+.pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px;max-height:55vh;overflow-y:auto}
+.pickgrid button{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 8px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-align:center}
+.pickgrid button.cur{border-color:var(--carnage);box-shadow:inset 0 0 0 2px var(--carnage)}
+.pickgrid .pkhead{grid-column:1/-1;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--carnage);margin-top:4px}
+.folist{display:flex;flex-direction:column;gap:6px}
+.forow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.forow .nm{flex:1;font-weight:600}
+.forow .gs{font-family:var(--f-cond);color:var(--muted);font-size:13px}
+.forow .ct{font-family:var(--f-display);font-size:22px;color:var(--carnage);min-width:28px;text-align:right}
 </style>
 </head>
 <body class="is-login">
@@ -348,6 +382,30 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
         <div id="posts"></div>
       </section>
 
+      <section id="view-chat" hidden>
+        <div class="chat" id="chatList" aria-live="polite"></div>
+        <form class="chatbar" id="chatForm">
+          <label for="chatText" class="sr">Message</label>
+          <textarea id="chatText" rows="1" maxlength="1000" placeholder="Message the team"></textarea>
+          <button class="btn" type="submit" id="chatBtn">Send</button>
+        </form>
+        <div class="formerr" id="chatErr"></div>
+      </section>
+
+      <section id="view-g15" hidden>
+        <div class="toolbar">
+          <div class="atthead"><div class="attkicker" id="g15Kicker">Tournament day</div><div class="atttitle" id="g15Title"></div></div>
+        </div>
+        <details class="attother" id="g15Other" hidden>
+          <summary>Pick a different tournament</summary>
+          <label for="g15Event" style="margin-top:8px">Tournament<select id="g15Event"></select></label>
+        </details>
+        <div class="meta" id="g15Hint"></div>
+        <div class="games" id="g15Games"></div>
+        <h2>First out today</h2>
+        <div id="g15Tally"></div>
+      </section>
+
       <section id="view-attendance" hidden>
         <div class="toolbar">
           <div class="atthead"><div class="attkicker" id="attKicker">Today</div><div class="atttitle" id="attTitle"></div></div>
@@ -390,6 +448,8 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
     <button type="button" data-view="home">Home</button>
     <button type="button" data-view="schedule">Schedule</button>
     <button type="button" data-view="bulletin">Bulletin</button>
+    <button type="button" data-view="chat">Chat</button>
+    <button type="button" data-view="g15" class="g15tab">G15</button>
     <button type="button" data-view="attendance">Attendance</button>
     <button type="button" data-view="roster">Roster</button>
     <button type="button" data-view="buzzer" class="buzztab">Buzzer</button>
@@ -483,6 +543,14 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
   <div class="dactions"><button type="button" class="btn ghost" id="txCopy">Copy text</button><button type="button" class="btn ghost" data-close>Done</button></div>
 </form></dialog>
 
+<!-- G15: who died first -->
+<dialog id="foDlg"><form method="dialog" id="foForm">
+  <h3 id="foTitle">G1: first out</h3>
+  <div class="meta">Tap the player who got shot first.</div>
+  <div class="pickgrid" id="foList"></div>
+  <div class="dactions"><button type="button" class="btn ghost" id="foClear">Clear this game</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Cancel</button></div>
+</form></dialog>
+
 <!-- my account -->
 <dialog id="meDlg"><form id="meForm">
   <h3>My account</h3>
@@ -493,8 +561,8 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=20"></script>
+<script src="config.js?v=21"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
