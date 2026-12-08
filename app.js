@@ -21,8 +21,8 @@
   }
   const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
-  const S = { session: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [],
-              filter: "all", view: "schedule", attEvent: null, loaded: false };
+  const S = { session: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [],
+              filter: "all", view: "schedule", attEvent: null, foEvent: null, loaded: false };
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
   const MARKS = [["present","Present"],["tardy","Tardy"],["absent","Absent"],["ncns","No call / no show"]];
@@ -108,12 +108,13 @@
   // ---------- tabs ----------
   try { const v = localStorage.getItem("ac.view"); if (v) S.view = v; } catch (e) {}
   function showView(v) {
-    if (!["home","schedule","bulletin","attendance","roster","buzzer"].includes(v)) v = "home";
+    if (!["home","schedule","bulletin","chat","g15","attendance","roster","buzzer"].includes(v)) v = "home";
     S.view = v;
     document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
-    for (const s of ["home","schedule","bulletin","attendance","roster","buzzer"]) $("#view-" + s).hidden = s !== v;
+    for (const s of ["home","schedule","bulletin","chat","g15","attendance","roster","buzzer"]) $("#view-" + s).hidden = s !== v;
     document.body.classList.toggle("buzz", v === "buzzer");
     document.body.classList.toggle("v-home", v === "home");
+    if (v === "chat") setTimeout(() => chatScroll(true), 0);
     // the buzzer page loads inside the site the first time its tab is opened, already unlocked
     try { localStorage.setItem("ac.view", v); } catch (e) {}
   }
@@ -250,12 +251,14 @@
     else if (t === "rsvps") { const { data } = await sb.from("rsvps").select("*"); S.rsvps = data || []; }
     else if (t === "attendance") { const { data } = await sb.from("attendance").select("*"); S.att = data || []; }
     else if (t === "posts") { const { data } = await sb.from("posts").select("*").order("created_at", { ascending: false }).limit(100); S.posts = data || []; }
+    else if (t === "messages") { const { data } = await sb.from("messages").select("*").order("created_at", { ascending: false }).limit(300); S.msgs = (data || []).reverse(); }
+    else if (t === "first_outs") { const { data } = await sb.from("first_outs").select("*"); S.fo = data || []; }
   }
   let channel = null, reloadTimers = {};
   function liveUpdates() {
     if (channel) sb.removeChannel(channel);
     channel = sb.channel("carnage");
-    for (const t of ["players","events","rsvps","attendance","posts"]) {
+    for (const t of ["players","events","rsvps","attendance","posts","messages","first_outs"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => {
         clearTimeout(reloadTimers[t]);
         reloadTimers[t] = setTimeout(async () => { await loadTable(t); if (t === "players") await loadTable("player_private"); render(); }, 250);
@@ -271,13 +274,13 @@
     try {
       await loadTable("players");
       if (!S.me) { notice("Your login isn't linked to a roster spot. Ask an admin.", "warn"); }
-      await Promise.all(["player_private","events","rsvps","attendance","posts"].map(loadTable));
+      await Promise.all(["player_private","events","rsvps","attendance","posts","messages","first_outs"].map(loadTable));
       S.loaded = true; render(); liveUpdates(); loadTimer();
     } catch (e) { notice("The team data couldn't load. Check your connection and refresh.", "warn"); }
   }
   function stopApp() {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    Object.assign(S, { me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], loaded: false });
+    Object.assign(S, { me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [], foEvent: null, loaded: false });
     $("#app").hidden = true; $("#who").hidden = true; $("#loginForm").hidden = false; notice("");
     document.body.classList.add("is-login");
   }
@@ -288,7 +291,7 @@
   });
   // refresh when the phone wakes the tab back up
   document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState === "visible" && S.loaded) { await Promise.all(["players","events","rsvps","attendance","posts"].map(loadTable)); await loadTable("player_private"); render(); }
+    if (document.visibilityState === "visible" && S.loaded) { await Promise.all(["players","events","rsvps","attendance","posts","messages","first_outs"].map(loadTable)); await loadTable("player_private"); render(); }
   });
 
   // ---------- render ----------
@@ -297,7 +300,7 @@
     $("#whoName").textContent = S.me ? S.me.name : "Signed in";
     $("#whoRole").textContent = isAdmin() ? "Admin" : (S.me ? "Player" : "");
     $("#addEvent").hidden = !isAdmin(); $("#addPlayer").hidden = !isAdmin();
-    renderHome(); renderSchedule(); renderPosts(); renderAttendance(); renderRoster();
+    renderHome(); renderSchedule(); renderPosts(); renderChat(); renderG15(); renderAttendance(); renderRoster();
   }
 
   // ---------- weather (Open-Meteo: free, no key) ----------
@@ -605,6 +608,116 @@
     if (error) { $("#postErr").textContent = "That didn't post. Try again."; return; }
     $("#postText").value = ""; await loadTable("posts"); render();
   });
+
+  // ---------- chat ----------
+  function chatScroll(force) {
+    const box = $("#chatList"); if (!box) return;
+    if (force || box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
+  }
+  function renderChat() {
+    const box = $("#chatList"), nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120 || !box.childElementCount;
+    if (!S.msgs.length) { box.replaceChildren(el("div", { class: "empty" }, el("b", { text: "No messages yet" }), "Say something to the team.")); return; }
+    let lastDay = "";
+    const kids = [];
+    S.msgs.forEach(m => {
+      const d = new Date(m.created_at), day = ymd(d);
+      if (day !== lastDay) { lastDay = day; kids.push(el("div", { class: "chatday", text: day === ymd(new Date()) ? "Today" : WD[d.getDay()] + " " + MONTHS[d.getMonth()] + " " + d.getDate() })); }
+      const mine = S.me && m.player_id === S.me.id;
+      const hh = d.getHours(), tm = ((hh % 12) || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hh < 12 ? " am" : " pm");
+      kids.push(el("div", { class: "msg" + (mine ? " mine" : "") },
+        mine ? null : el("div", { class: "who2", text: nameOf(m.player_id) }),
+        el("div", { class: "bub", text: m.text }),
+        el("div", { class: "tm2" }, tm, (mine || isAdmin()) ? el("button", { type: "button", onclick: async () => {
+          if (!confirm("Delete this message?")) return;
+          const { error } = await sb.from("messages").delete().eq("id", m.id);
+          if (error) notice("That message didn't delete. Try again.", "warn"); else { S.msgs = S.msgs.filter(x => x.id !== m.id); renderChat(); }
+        } }, "delete") : null)));
+    });
+    box.replaceChildren(...kids);
+    if (nearBottom) chatScroll(true);
+  }
+  async function sendChat() {
+    const ta = $("#chatText"), text = ta.value.trim();
+    if (!text) return;
+    if (!S.me) { $("#chatErr").textContent = "Your login isn't linked to a roster spot yet."; return; }
+    $("#chatBtn").disabled = true; $("#chatErr").textContent = "";
+    const { data, error } = await sb.from("messages").insert({ player_id: S.me.id, text }).select().single();
+    $("#chatBtn").disabled = false;
+    if (error) { $("#chatErr").textContent = "That didn't send. Try again."; return; }
+    ta.value = ""; ta.style.height = "";
+    if (data && !S.msgs.some(x => x.id === data.id)) S.msgs.push(data);
+    renderChat(); chatScroll(true); ta.focus();
+  }
+  $("#chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendChat(); });
+  $("#chatText").addEventListener("keydown", (e) => {        // Enter sends on a keyboard; phones keep Enter as a new line
+    if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); sendChat(); }
+  });
+  $("#chatText").addEventListener("input", (e) => { const t = e.target; t.style.height = ""; t.style.height = Math.min(t.scrollHeight, 140) + "px"; });
+
+  // ---------- G15: first player out in each of a tournament day's 5 games ----------
+  const tourneys = () => S.events.filter(e => e.type === "tournament");
+  function defaultFoEvent() {
+    const ts = tourneys(), t = ymd(new Date());
+    const today = ts.find(e => e.date === t); if (today) return today.id;
+    const past = ts.filter(isPastDay).sort((a, b) => evDate(b) - evDate(a));
+    const next = ts.filter(e => !isPastDay(e)).sort((a, b) => evDate(a) - evDate(b));
+    return (past[0] || next[0] || {}).id || null;
+  }
+  let foGame = null;
+  function renderG15() {
+    const admin = isAdmin(), ts = tourneys().sort((a, b) => evDate(b) - evDate(a));
+    if (!S.foEvent || !ts.some(e => e.id === S.foEvent)) S.foEvent = defaultFoEvent();
+    $("#g15Event").replaceChildren(...ts.map(e => el("option", { value: e.id, selected: e.id === S.foEvent ? true : null, text: evLabel(e) })));
+    $("#g15Other").hidden = ts.length < 2;
+    const ev = ts.find(e => e.id === S.foEvent), isToday = ev && ev.date === ymd(new Date());
+    $("#g15Kicker").textContent = !ev ? "Tournament day" : isToday ? "Today" : isPastDay(ev) ? "No tournament today · most recent" : "Next tournament";
+    $("#g15Title").textContent = ev ? ev.title + " · " + evLabel(ev).split(" · ")[0] : "No tournaments on the schedule";
+    const games = $("#g15Games"), tally = $("#g15Tally");
+    if (!ev) {
+      $("#g15Hint").textContent = "";
+      games.replaceChildren(el("div", { class: "empty", style: "grid-column:1/-1" }, el("b", { text: "No tournament yet" }), admin ? "Add the tournament on the Schedule tab, then track it here." : "Tournaments show up here once they're on the schedule."));
+      tally.replaceChildren(); return;
+    }
+    $("#g15Hint").textContent = admin ? "Tap a game, then the player who got shot first." : "Kevin, Mike or Rob marks who went out first in each game.";
+    const outs = {}; S.fo.filter(f => f.event_id === ev.id).forEach(f => outs[f.game] = f);
+    games.replaceChildren(...[1, 2, 3, 4, 5].map(g => el("button", { type: "button", class: outs[g] ? "set" : null, disabled: admin ? null : true,
+      "aria-label": "Game " + g + (outs[g] ? ", first out " + nameOf(outs[g].player_id) : ", not marked"), onclick: () => openFo(ev, g, outs[g]) },
+      el("span", { class: "gn", text: "G" + g }), el("span", { class: "gp", text: outs[g] ? nameOf(outs[g].player_id) : admin ? "Tap to mark" : "—" }))));
+    const by = {}; Object.values(outs).forEach(f => (by[f.player_id] = by[f.player_id] || []).push(f.game));
+    const rows = Object.entries(by).sort((a, b) => b[1].length - a[1].length || nameOf(a[0]).localeCompare(nameOf(b[0])));
+    tally.replaceChildren(rows.length
+      ? el("div", { class: "folist" }, rows.map(([pid, gs]) => el("div", { class: "forow" },
+          el("span", { class: "nm", text: nameOf(pid) }), el("span", { class: "gs", text: gs.sort().map(g => "G" + g).join(" · ") }), el("span", { class: "ct", text: gs.length }))))
+      : el("div", { class: "empty" }, el("b", { text: "No games marked yet" }), "First-outs show here as each game is marked."));
+  }
+  $("#g15Event").addEventListener("change", (e) => { S.foEvent = e.target.value; renderG15(); });
+  function openFo(ev, g, cur) {
+    if (!isAdmin()) return;
+    foGame = { eid: ev.id, g };
+    $("#foTitle").textContent = "G" + g + ": who died first?";
+    $("#foClear").hidden = !cur;
+    const here = new Set();
+    S.rsvps.filter(r => r.event_id === ev.id && r.status === "in").forEach(r => here.add(r.player_id));
+    S.att.filter(a => a.event_id === ev.id && (a.mark === "present" || a.mark === "tardy")).forEach(a => here.add(a.player_id));
+    const ids = rosterIds(), playing = ids.filter(p => here.has(p)), rest = ids.filter(p => !here.has(p));
+    const btn = (pid) => el("button", { type: "button", class: cur && cur.player_id === pid ? "cur" : null, onclick: () => saveFo(pid) }, nameOf(pid));
+    $("#foList").replaceChildren(
+      ...(playing.length ? [el("div", { class: "pkhead", text: "Playing today" }), ...playing.map(btn)] : []),
+      ...(rest.length ? [el("div", { class: "pkhead", text: playing.length ? "Everyone else" : "Roster" }), ...rest.map(btn)] : []));
+    $("#foDlg").showModal();
+  }
+  async function saveFo(pid) {
+    const { eid, g } = foGame || {}; if (!eid) return;
+    $("#foDlg").close();
+    const before = S.fo;
+    S.fo = S.fo.filter(f => !(f.event_id === eid && f.game === g)).concat(pid ? [{ event_id: eid, game: g, player_id: pid }] : []);
+    renderG15();
+    const { error } = pid
+      ? await sb.from("first_outs").upsert({ event_id: eid, game: g, player_id: pid, marked_by: S.me ? S.me.id : null, updated_at: new Date().toISOString() })
+      : await sb.from("first_outs").delete().eq("event_id", eid).eq("game", g);
+    if (error) { S.fo = before; renderG15(); notice("That game didn't save. Check your connection and try again.", "warn"); }
+  }
+  $("#foClear").addEventListener("click", () => saveFo(null));
 
   // attendance (admins)
   const rosterIds = () => Object.keys(S.players).sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
