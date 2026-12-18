@@ -825,7 +825,7 @@
     
     if (!ids.length) { box.append(el("div", { class: "empty" }, el("b", { text: "No one on the roster yet" }), admin ? "Use “Add player” to start the team list." : "Admins add players here.")); return; }
     const upcoming = S.events.filter(e => !isPastDay(e)).map(e => e.id);
-    const rank = (p) => ({ "Coach": 0, "Asst. Coach": 1, "Captain": 2 })[p.title] ?? (p.role === "admin" ? 3 : 4);
+    const rank = (p) => ({ "Coach": 0, "Asst. Coach / Player": 1, "Asst. Coach": 1, "Captain": 2 })[p.title] ?? (p.role === "admin" ? 3 : 4);
     const sorted = [...ids].sort((a, b) => rank(S.players[a]) - rank(S.players[b]) || nameOf(a).localeCompare(nameOf(b)));
     box.append(el("div", { class: "grid" }, sorted.map(pid => {
       const p = S.players[pid], phone = admin ? S.phones[pid] : null;
