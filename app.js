@@ -679,7 +679,7 @@
       games.replaceChildren(el("div", { class: "empty", style: "grid-column:1/-1" }, el("b", { text: "No tournament yet" }), admin ? "Add the tournament on the Schedule tab, then track it here." : "Tournaments show up here once they're on the schedule."));
       tally.replaceChildren(); return;
     }
-    $("#g15Hint").textContent = admin ? "Tap a game, then the player who got shot first." : "Kevin, Mike or Rob marks who went out first in each game.";
+    $("#g15Hint").textContent = admin ? "Tap a game, then the player who got shot first." : "Phil, Mike or Rob marks who went out first in each game.";
     const outs = {}; S.fo.filter(f => f.event_id === ev.id).forEach(f => outs[f.game] = f);
     games.replaceChildren(...[1, 2, 3, 4, 5].map(g => el("button", { type: "button", class: outs[g] ? "set" : null, disabled: admin ? null : true,
       "aria-label": "Game " + g + (outs[g] ? ", first out " + nameOf(outs[g].player_id) : ", not marked"), onclick: () => openFo(ev, g, outs[g]) },
@@ -825,7 +825,8 @@
     
     if (!ids.length) { box.append(el("div", { class: "empty" }, el("b", { text: "No one on the roster yet" }), admin ? "Use “Add player” to start the team list." : "Admins add players here.")); return; }
     const upcoming = S.events.filter(e => !isPastDay(e)).map(e => e.id);
-    const sorted = [...ids].sort((a, b) => (S.players[a].role === "admin" ? 0 : 1) - (S.players[b].role === "admin" ? 0 : 1) || nameOf(a).localeCompare(nameOf(b)));
+    const rank = (p) => ({ "Coach": 0, "Asst. Coach": 1, "Captain": 2 })[p.title] ?? (p.role === "admin" ? 3 : 4);
+    const sorted = [...ids].sort((a, b) => rank(S.players[a]) - rank(S.players[b]) || nameOf(a).localeCompare(nameOf(b)));
     box.append(el("div", { class: "grid" }, sorted.map(pid => {
       const p = S.players[pid], phone = admin ? S.phones[pid] : null;
       const marks = S.att.filter(a => a.player_id === pid), ok = marks.filter(a => a.mark === "present" || a.mark === "tardy").length;
@@ -835,7 +836,7 @@
       const missing = admin ? [p.user_id ? null : "login", phone ? null : "cellphone", p.pb_id ? null : "PBLeagues ID"].filter(Boolean) : [];
       const link = /^https:\/\//i.test(p.pb_url || "") ? p.pb_url : (S.me && pid === S.me.id ? "https://pbleagues.com/profile" : null);
       return el("article", { class: "player" + (p.role === "admin" ? " admin" : "") },
-        el("div", { class: "pn" }, p.name + (S.me && pid === S.me.id ? " (you)" : ""), p.role === "admin" ? el("span", { class: "roletag", text: "Admin" }) : null),
+        el("div", { class: "pn" }, p.name + (S.me && pid === S.me.id ? " (you)" : ""), p.title ? el("span", { class: "roletag", text: p.title }) : (p.role === "admin" ? el("span", { class: "roletag", text: "Admin" }) : null)),
         el("div", { class: "pp", text: sub }),
         phone ? el("div", { class: "pp", text: "Cell " + phone }) : null,
         missing.length ? el("div", { class: "warnline", text: "Missing: " + missing.join(", ") }) : null,
@@ -865,7 +866,8 @@
     $("#plUser").value = ""; $("#plPass").value = pid ? "" : genPassword();
     $("#plPhone").value = (pid && S.phones[pid]) || ""; $("#plPhoneWrap").hidden = !admin;
     $("#plPbId").value = p.pb_id || ""; $("#plPbClass").value = p.pb_class || ""; $("#plPbUrl").value = p.pb_url || "";
-    $("#plRole").value = p.role || "player"; $("#plRoleWrap").hidden = !admin; $("#plErr").textContent = "";
+    $("#plRole").value = p.role || "player"; $("#plRoleWrap").hidden = !admin;
+    $("#plTitle").value = p.title || ""; $("#plTitleWrap").hidden = !admin; $("#plErr").textContent = "";
     $("#plDlg").showModal();
   }
   $("#plGen").addEventListener("click", () => { $("#plPass").value = genPassword(); });
@@ -896,7 +898,7 @@
         showLoginText(name, username, password, phone);
       } else {
         const body = { pb_id: pbId || null, pb_class: pbClass || null, pb_url: pbUrl || null };
-        if (admin) Object.assign(body, { name, role });
+        if (admin) Object.assign(body, { name, role, title: $("#plTitle").value || null });
         const { error } = await sb.from("players").update(body).eq("id", editingPl);
         if (error) throw error;
         if (admin && phone !== (S.phones[editingPl] || "")) {
