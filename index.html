@@ -195,8 +195,39 @@ details.att summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .dues .qrthumb img{width:100%;height:100%;display:block}
 .duesinfo{flex:1 1 160px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .duesinfo span{color:var(--muted);font-size:14px}
-.dues .btn{flex:1 1 100%}
-@media (min-width:560px){.dues .btn{flex:0 0 auto}}
+.duesinfo .mine{color:var(--ink);font-weight:600;font-size:13px}
+.duesbtns{flex:1 1 100%;display:flex;gap:8px}
+.duesbtns .btn{flex:1}
+.dsum{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.dsum .dtop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.dsum .dtop span{font-family:var(--f-cond);font-weight:700;font-size:16px}
+.bar{height:8px;background:var(--surface-2);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.dstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dstats div{background:var(--surface-2);border-radius:8px;padding:8px;display:flex;flex-direction:column;min-width:0}
+.dstats small{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--muted)}
+.dstats b{font-family:var(--f-display);font-weight:400;font-size:20px}
+.dstats span{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlist{display:flex;flex-direction:column;gap:6px}
+.drow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:52px}
+.drow .dwho{flex:1;min-width:0;display:flex;flex-direction:column}
+.drow .dwho span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.drow .dbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.drow.s-confirmed{opacity:.75}
+.drow.s-due{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--ink)}
+.drow.pend{box-shadow:inset 4px 0 0 var(--muted)}
+.drow .check{font-size:20px;font-weight:700;padding:0 6px}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.dgrid{border-collapse:collapse;width:100%;font-size:13px}
+.dgrid th,.dgrid td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+.dgrid thead th{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:11px;color:var(--muted)}
+.dgrid th.nm{text-align:left;padding-left:10px;font-weight:600;position:sticky;left:0;background:var(--surface)}
+.dgrid td button{background:none;border:0;width:100%;min-width:26px;min-height:30px;font:inherit;font-weight:700;cursor:pointer;color:inherit}
+.dgrid td.c-confirmed{font-weight:700}
+.dgrid td.c-pending{color:var(--muted)}
+.dgrid td.c-due{background:var(--surface-2);font-weight:700}
+.dgrid td.now{outline:1px solid var(--muted);outline-offset:-1px}
+.dgrid td.behind{font-weight:700}
 .qrbig{display:block;width:min(320px,100%);margin:0 auto;background:#fff;border-radius:10px}
 .attachrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .attachbtn{cursor:pointer;text-transform:uppercase}
@@ -459,6 +490,11 @@ nav .g15tab[aria-selected="true"]{color:#fff}
         </div>
       </section>
 
+      <section id="view-dues" hidden>
+        <div class="toolbar"><button class="btn ghost small" type="button" data-back>&larr; Home</button><div class="spacer"></div></div>
+        <div id="dues"></div>
+      </section>
+
       <section id="view-roster" hidden>
         <div class="toolbar"><div class="spacer"></div><button class="btn" id="addPlayer" hidden>+ Add player</button></div>
         <div id="roster"></div>
@@ -495,6 +531,20 @@ nav .g15tab[aria-selected="true"]{color:#fff}
   <div class="dactions"><button type="submit" class="btn">Got it</button></div>
 </form></dialog>
 
+
+<!-- dues payment -->
+<dialog id="payDlg"><form id="payForm">
+  <h3 id="payTitle">I paid my dues</h3>
+  <div class="row">
+    <label for="payMonth">Month<select id="payMonth"></select></label>
+    <label for="payAmt">Amount<input id="payAmt" type="number" min="1" step="0.01" inputmode="decimal"></label>
+  </div>
+  <label for="payMethod">Paid with<select id="payMethod"><option value="paypal">PayPal</option><option value="cash">Cash</option><option value="venmo">Venmo</option><option value="other">Other</option></select></label>
+  <label for="payNote">Note<input id="payNote" maxlength="300" placeholder="Optional, e.g. paid Jan + Feb together"></label>
+  <div class="meta" id="payHint"></div>
+  <div class="formerr" id="payErr"></div>
+  <div class="dactions"><button type="button" class="btn ghost" id="payDel" hidden>Remove</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn" id="paySave">Save</button></div>
+</form></dialog>
 
 <!-- PayPal QR, big -->
 <dialog id="qrDlg"><form method="dialog">
@@ -594,8 +644,8 @@ nav .g15tab[aria-selected="true"]{color:#fff}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=27"></script>
+<script src="config.js?v=28"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
