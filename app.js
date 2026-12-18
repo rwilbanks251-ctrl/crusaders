@@ -403,7 +403,6 @@
       .sort((a, b) => evDate(a) - evDate(b))[0] || null;
   }
   function renderHome() {
-    if (S.cfg && S.cfg.qrUrl) $("#qrImg").src = S.cfg.qrUrl;
     const box = $("#home"); box.replaceChildren();
     // Home shows the next practice AND the next tournament, soonest first.
     const next = ["practice", "tournament"].map(t => [t, nextEvent(t)]);
@@ -591,23 +590,17 @@
     $("#eventDlg").close(); await loadTable("events"); render();
   });
 
-  // team settings (paypal link + QR live here, logged-in read only)
+  // team settings (paypal payment link etc., logged-in read only)
   S.cfg = {};
   async function loadConfig() {
-    const { data } = await sb.from("app_config").select("key,value").in("key", ["paypal_url", "paypal_qr", "dues_text", "dues_plan", "treasurer"]);
+    const { data } = await sb.from("app_config").select("key,value").in("key", ["paypal_url", "dues_text", "dues_plan", "treasurer"]);
     (data || []).forEach(r => S.cfg[r.key] = r.value);
     try { S.cfg.plan = S.cfg.dues_plan ? JSON.parse(S.cfg.dues_plan) : null; } catch (e) { S.cfg.plan = null; }
-    if (S.cfg.paypal_qr) {
-      const { data: d } = await sb.storage.from("bulletin").createSignedUrl(S.cfg.paypal_qr, 12 * 3600);
-      if (d) S.cfg.qrUrl = d.signedUrl;
-    }
     if (S.loaded) render();
   }
   function duesCard() {
     if (!S.cfg.paypal_url) return null;
     return el("article", { class: "dues" },
-      S.cfg.qrUrl ? el("button", { class: "qrthumb", type: "button", "aria-label": "Show the PayPal QR code", onclick: () => $("#qrDlg").showModal() },
-        el("img", { src: S.cfg.qrUrl, alt: "" })) : null,
       el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }), el("span", { text: S.cfg.dues_text || "" }),
         myDuesLine() ? el("span", { class: "mine", text: myDuesLine() }) : null),
       el("div", { class: "duesbtns" },
