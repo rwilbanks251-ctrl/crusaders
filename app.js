@@ -743,11 +743,7 @@
     if (error) { $("#payErr").textContent = "Couldn't remove it."; return; }
     $("#payDlg").close(); await refreshDues();
   });
-  // PayPal.me link with this person's monthly amount filled in (paypal.me/<name>/<amount>)
-  function payLink() {
-    const base = (S.cfg.paypal_url || "").replace(/\/+$/, ""), amt = S.me ? duesFor(S.me.id) : 0;
-    return /paypal\.me\//i.test(base) && amt ? base + "/" + amt : base;
-  }
+  const payLink = () => S.cfg.paypal_url || "#";   // plain PayPal.me link, no amount filled in (Rob)
   function myDuesLine() {
     const P = plan(); if (!P || !S.me) return null;
     const paid = P.months.filter(m => monthStatus(S.me.id, m) === "confirmed").length;
