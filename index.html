@@ -190,6 +190,14 @@ details.att summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .pfname{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pfopen{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:13px}
 .pfile.compact .pfrow{min-height:40px;padding:7px 10px}
+.dues{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dues .qrthumb{border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px;width:64px;height:64px;cursor:pointer;flex:none}
+.dues .qrthumb img{width:100%;height:100%;display:block}
+.duesinfo{flex:1 1 160px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.duesinfo span{color:var(--muted);font-size:14px}
+.dues .btn{flex:1 1 100%}
+@media (min-width:560px){.dues .btn{flex:0 0 auto}}
+.qrbig{display:block;width:min(320px,100%);margin:0 auto;background:#fff;border-radius:10px}
 .attachrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .attachbtn{cursor:pointer;text-transform:uppercase}
 .compose{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:16px}
@@ -488,6 +496,14 @@ nav .g15tab[aria-selected="true"]{color:#fff}
 </form></dialog>
 
 
+<!-- PayPal QR, big -->
+<dialog id="qrDlg"><form method="dialog">
+  <h3>Pay dues</h3>
+  <div class="meta">Scan with another phone's camera, or tap Pay with PayPal on the Home tab.</div>
+  <img id="qrImg" class="qrbig" alt="PayPal QR code for team dues">
+  <div class="dactions"><button type="submit" class="btn">Done</button></div>
+</form></dialog>
+
 <!-- add / edit event -->
 <dialog id="eventDlg"><form id="eventForm">
   <h3 id="eventDlgTitle">Add event</h3>
@@ -578,8 +594,8 @@ nav .g15tab[aria-selected="true"]{color:#fff}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=26"></script>
+<script src="config.js?v=27"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>
