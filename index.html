@@ -392,6 +392,15 @@ body:not(.is-login) .site-foot .footnav{position:fixed;left:0;right:0;bottom:0;z
   background:#000;border-top:1px solid #2a2a2a;border-bottom:0;
   padding:0 max(0px,calc((100vw - 1080px) / 2)) env(safe-area-inset-bottom,0px)}
 body:not(.is-login) .site-foot{padding-top:18px}
+
+/* every tab fills the screen height (Rob 12/18): short pages stretch down to the tab bar, no black gap */
+body:not(.is-login) main{display:flex;flex-direction:column}
+body:not(.is-login) main > .wrap{flex:1 0 auto;display:flex;flex-direction:column;width:100%}
+body:not(.is-login) #app{flex:1 0 auto;display:flex;flex-direction:column}
+body:not(.is-login) #app > section:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column}
+body:not(.is-login) #home{flex:1 0 auto}
+body:not(.is-login) #posts,body:not(.is-login) #roster,body:not(.is-login) #schedule,body:not(.is-login) #dues{flex:1 0 auto}
+body:not(.is-login) #view-chat .chat{flex:1 1 auto;max-height:calc(100dvh - var(--navh) - 150px)}
 </style>
 </head>
 <body class="is-login">
@@ -643,8 +652,8 @@ body:not(.is-login) .site-foot{padding-top:18px}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=33"></script>
+<script src="config.js?v=36"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>
