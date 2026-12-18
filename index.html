@@ -11,14 +11,14 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
 /* Layout: phone-first team board. Crusaders: black / white / grey. Engraved wordmark, four tabs, cards that go two-up on wide screens. */
 :root{
   --bg:#f2f2f2; --surface:#ffffff; --surface-2:#e6e6e6; --ink:#111111; --muted:#666666; --line:#d4d4d4;
   --accent:#111111; --accent-ink:#ffffff; --orange:#555555; --green:#1f8a4c; --amber:#b7791f; --red:#c8102e;
   --band:#111111; --band-ink:#f2f2f2;
-  --f-display:"Cinzel","Trajan Pro","Times New Roman",serif;
+  --f-display:"Oswald","Arial Narrow","Arial",sans-serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   color-scheme:light;
@@ -270,8 +270,8 @@ body.is-login .band{display:none}
 body.is-login main .wrap{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding-block:24px}
 body.is-login .bglogo{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .bglogo::before{content:"";position:absolute;left:50%;top:50%;width:min(130vw,900px);aspect-ratio:1;
-  content:"CRUSADERS";width:auto;aspect-ratio:auto;white-space:nowrap;font-family:var(--f-display);font-weight:900;
-  font-size:min(10vw,150px);letter-spacing:.12em;color:rgba(255,255,255,.07);-webkit-text-stroke:1px rgba(255,255,255,.18);
+  content:"CRUSADERS";width:auto;aspect-ratio:auto;white-space:nowrap;font-family:var(--f-display);font-weight:600;
+  font-size:min(12vw,150px);letter-spacing:.12em;color:rgba(255,255,255,.07);-webkit-text-stroke:1px rgba(255,255,255,.18);
   transform:translate(-50%,-50%);animation:float 18s ease-in-out infinite}
 .bglogo::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(11,11,11,0) 45%,rgba(11,11,11,.7) 95%)}
 @keyframes float{
@@ -354,7 +354,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
       <label for="liPass">Password<input id="liPass" type="password" autocomplete="current-password" required></label>
       <div class="formerr" id="liErr"></div>
       <button class="btn wide" type="submit" id="liBtn">Log in</button>
-      <div class="meta">Forgot your password? Ask Kevin, Mike or Rob to reset it.</div>
+      <div class="meta">Forgot your password? Ask Phil, Mike or Rob to reset it.</div>
       <button type="button" class="installlink" id="installLink" hidden>Add to Home Screen</button>
     </form>
 
@@ -521,6 +521,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
     <label for="plPbClass">PBLeagues class<input id="plPbClass" maxlength="20" placeholder="D5"></label>
     <label for="plRole" id="plRoleWrap">Role<select id="plRole"><option value="player">Player</option><option value="admin">Admin</option></select></label>
   </div>
+  <label for="plTitle" id="plTitleWrap">Team title<select id="plTitle"><option value="">None</option><option>Coach</option><option>Asst. Coach</option><option>Captain</option></select></label>
   <label for="plPbUrl">PBLeagues profile link<input id="plPbUrl" maxlength="300" inputmode="url" placeholder="https://pbleagues.com/… (optional)"></label>
   <div class="formerr" id="plErr"></div>
   <div class="dactions"><button type="button" class="btn ghost" data-close>Cancel</button><button type="submit" class="btn" id="plSave">Save</button></div>
@@ -564,8 +565,8 @@ nav .g15tab[aria-selected="true"]{color:#fff}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=22"></script>
+<script src="config.js?v=23"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
