@@ -275,12 +275,13 @@
       await loadTable("players");
       if (!S.me) { notice("Your login isn't linked to a roster spot. Ask an admin.", "warn"); }
       await Promise.all(["player_private","events","rsvps","attendance","posts","messages","first_outs"].map(loadTable));
+      loadConfig();
       S.loaded = true; render(); liveUpdates(); loadTimer();
     } catch (e) { notice("The team data couldn't load. Check your connection and refresh.", "warn"); }
   }
   function stopApp() {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    Object.assign(S, { me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [], foEvent: null, loaded: false });
+    Object.assign(S, { cfg: {}, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [], foEvent: null, loaded: false });
     $("#app").hidden = true; $("#who").hidden = true; $("#loginForm").hidden = false; notice("");
     document.body.classList.add("is-login");
   }
@@ -398,6 +399,7 @@
       .sort((a, b) => evDate(a) - evDate(b))[0] || null;
   }
   function renderHome() {
+    if (S.cfg && S.cfg.qrUrl) $("#qrImg").src = S.cfg.qrUrl;
     const box = $("#home"); box.replaceChildren();
     // Home shows the next practice AND the next tournament, soonest first.
     const next = ["practice", "tournament"].map(t => [t, nextEvent(t)]);
@@ -430,6 +432,7 @@
           e.notes ? el("div", { class: "notes", text: e.notes }) : null)));
     });
     const latest = [...S.posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    const dc = duesCard(); if (dc) box.append(el("h2", { text: "Pay dues" }), dc);
     box.append(el("h2", { text: "Latest on the bulletin" }));
     box.append(latest
       ? el("article", { class: "post" + (latest.pinned ? " pinned" : "") },
@@ -583,6 +586,26 @@
     if (error) { $("#evErr").textContent = "That didn't save: " + error.message; return; }
     $("#eventDlg").close(); await loadTable("events"); render();
   });
+
+  // team settings (paypal link + QR live here, logged-in read only)
+  S.cfg = {};
+  async function loadConfig() {
+    const { data } = await sb.from("app_config").select("key,value").in("key", ["paypal_url", "paypal_qr", "dues_text"]);
+    (data || []).forEach(r => S.cfg[r.key] = r.value);
+    if (S.cfg.paypal_qr) {
+      const { data: d } = await sb.storage.from("bulletin").createSignedUrl(S.cfg.paypal_qr, 12 * 3600);
+      if (d) S.cfg.qrUrl = d.signedUrl;
+    }
+    if (S.loaded) render();
+  }
+  function duesCard() {
+    if (!S.cfg.paypal_url) return null;
+    return el("article", { class: "dues" },
+      S.cfg.qrUrl ? el("button", { class: "qrthumb", type: "button", "aria-label": "Show the PayPal QR code", onclick: () => $("#qrDlg").showModal() },
+        el("img", { src: S.cfg.qrUrl, alt: "" })) : null,
+      el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }), el("span", { text: S.cfg.dues_text || "" })),
+      el("a", { class: "btn", href: S.cfg.paypal_url, target: "_blank", rel: "noopener" }, "Pay with PayPal"));
+  }
 
   // bulletin attachments: private bucket, short-lived signed links made after each load
   const SIGNED = {};
