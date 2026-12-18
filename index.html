@@ -5,28 +5,28 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Carnage">
-<title>Absolute Carnage</title>
+<meta name="apple-mobile-web-app-title" content="Crusaders">
+<title>Crusaders</title>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@900&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
-/* Layout: phone-first team board. Stencil wordmark over a paint-splatter band, four tabs, cards that go two-up on wide screens. */
+/* Layout: phone-first team board. Crusaders: black / white / grey. Engraved wordmark, four tabs, cards that go two-up on wide screens. */
 :root{
-  --bg:#f3f1ee; --surface:#ffffff; --surface-2:#ebe7e2; --ink:#1d1a1f; --muted:#6b6470; --line:#d9d3cc;
-  --carnage:#c8102e; --carnage-ink:#ffffff; --orange:#e86a17; --green:#1f8a4c; --amber:#b7791f; --red:#c8102e;
-  --band:#1d1a1f; --band-ink:#f3f1ee;
-  --f-display:"Black Ops One","Impact","Arial Black",sans-serif;
+  --bg:#f2f2f2; --surface:#ffffff; --surface-2:#e6e6e6; --ink:#111111; --muted:#666666; --line:#d4d4d4;
+  --accent:#111111; --accent-ink:#ffffff; --orange:#555555; --green:#1f8a4c; --amber:#b7791f; --red:#c8102e;
+  --band:#111111; --band-ink:#f2f2f2;
+  --f-display:"Cinzel","Trajan Pro","Times New Roman",serif;
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --f-cond:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#141216; --surface:#1e1b21; --surface-2:#28242c; --ink:#efeaf0; --muted:#a39aa8; --line:#3a343f;
-  --carnage:#ff3b55; --carnage-ink:#140a0c; --orange:#ff8a3d; --green:#4cc581; --amber:#e6ad4f; --red:#ff5a6e;
-  --band:#0c0a0d; --band-ink:#efeaf0; color-scheme:dark}}
+  --bg:#121212; --surface:#1c1c1c; --surface-2:#282828; --ink:#f0f0f0; --muted:#a0a0a0; --line:#383838;
+  --accent:#f0f0f0; --accent-ink:#111111; --orange:#bbbbbb; --green:#4cc581; --amber:#e6ad4f; --red:#ff5a6e;
+  --band:#0a0a0a; --band-ink:#f0f0f0; color-scheme:dark}}
 
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -38,16 +38,17 @@ button,input,select,textarea{font:inherit;color:inherit}
 .band{background:var(--band);color:var(--band-ink);position:relative;overflow:hidden;padding-top:env(safe-area-inset-top,0px)}
 .wrap{max-width:1080px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .band .wrap{padding-block:0;position:relative;z-index:1}
-.band{background:#000 !important;position:sticky;top:0;z-index:20;border-bottom:1px solid #1d1a1f}
-h1{font-family:var(--f-display);font-weight:400;font-size:clamp(30px,6vw,52px);line-height:.95;margin:0;letter-spacing:.02em;color:#efeaf0}
-h1 span{color:var(--carnage)}
-.who{display:flex;align-items:center;gap:10px;font-family:var(--f-cond);font-size:15px;background:rgba(255,255,255,.08);padding:8px 14px;border-radius:999px;max-width:100%;border:0;color:#efeaf0;cursor:pointer}
+.band{background:#000 !important;position:sticky;top:0;z-index:20;border-bottom:1px solid #1a1a1a}
+h1{font-family:var(--f-display);font-weight:400;font-size:clamp(30px,6vw,52px);line-height:.95;margin:0;letter-spacing:.02em;color:#f0f0f0}
+h1 span{color:var(--accent)}
+.loginmark{font-size:34px;letter-spacing:.2em;text-align:center;margin:0 0 4px}
+.who{display:flex;align-items:center;gap:10px;font-family:var(--f-cond);font-size:15px;background:rgba(255,255,255,.08);padding:8px 14px;border-radius:999px;max-width:100%;border:0;color:#f0f0f0;cursor:pointer}
 .who b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who .role{font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:11px;color:var(--orange)}
 /* top: every tab visible at once, no sideways scrolling */
 nav{display:flex;margin:0;gap:0;justify-content:space-between}
-nav button{flex:1 1 0;min-width:0;text-align:center;background:none;border:0;color:#a39aa8;font-family:var(--f-cond);font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.08em;padding:14px 4px 11px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:clip}
-nav button[aria-selected="true"]{color:#fff;border-bottom-color:var(--carnage)}
+nav button{flex:1 1 0;min-width:0;text-align:center;background:none;border:0;color:#a0a0a0;font-family:var(--f-cond);font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.08em;padding:14px 4px 11px;cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:clip}
+nav button[aria-selected="true"]{color:#fff;border-bottom-color:var(--accent)}
 nav .buzztab{color:var(--orange)}
 @media (max-width:640px){
   nav{flex-wrap:wrap}
@@ -56,28 +57,28 @@ nav .buzztab{color:var(--orange)}
 }
 @media (max-width:350px){nav button{font-size:11px;letter-spacing:0}}
 /* bottom: logo footer */
-.site-foot{background:#000;color:#efeaf0;display:flex;flex-direction:column;align-items:center;gap:12px;
+.site-foot{background:#000;color:#f0f0f0;display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:26px 16px calc(26px + env(safe-area-inset-bottom,0px));margin-top:8px}
-.site-foot .logo{height:120px;width:auto;max-width:70vw;display:block}
+.site-foot .wordmark{font-size:clamp(34px,9vw,56px);letter-spacing:.22em;margin-right:-.22em;color:#f0f0f0;border-top:1px solid #444;border-bottom:1px solid #444;padding:10px 4px 6px}
 body.is-login .site-foot{display:none}
-.site-foot .footnav{align-self:stretch;max-width:1080px;width:100%;margin:-26px auto 14px;border-bottom:1px solid #1d1a1f}
-.site-foot .footnav button[aria-selected="true"]{border-bottom-color:var(--carnage)}
+.site-foot .footnav{align-self:stretch;max-width:1080px;width:100%;margin:-26px auto 14px;border-bottom:1px solid #1a1a1a}
+.site-foot .footnav button[aria-selected="true"]{border-bottom-color:var(--accent)}
 
 body:not(.is-login){display:flex;flex-direction:column;min-height:100dvh}
 body:not(.is-login) main{flex:1 0 auto}
 
 .steps{margin:0;padding-left:20px;font-size:15px;display:flex;flex-direction:column;gap:8px}
 /* login screen gets the install button too */
-.login .installlink{background:none;border:0;color:#b9b0bd;text-decoration:underline;cursor:pointer;font-size:13px;padding:4px 0;align-self:center}
+.login .installlink{background:none;border:0;color:#b8b8b8;text-decoration:underline;cursor:pointer;font-size:13px;padding:4px 0;align-self:center}
 .timer{display:flex;flex-direction:column;align-items:center;gap:18px;padding:18px 0 8px;text-align:center}
 .tclock{font-family:var(--f-display);font-size:clamp(96px,30vw,230px);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.timer.run .tclock{color:var(--ink)}.timer.last .tclock{color:var(--carnage)}.timer.done .tclock{color:var(--carnage)}
+.timer.run .tclock{color:var(--ink)}.timer.last .tclock{color:var(--accent)}.timer.done .tclock{color:var(--accent)}
 .tpresets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:420px}
 .tpresets button{font:700 16px var(--f-cond);text-transform:uppercase;letter-spacing:.06em;padding:12px 6px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
 .tpresets button[aria-pressed="true"]{border:2px solid var(--orange);color:var(--orange);padding:11px 5px}
 .tctl{display:flex;gap:10px;width:100%;max-width:420px}
 .tctl button{flex:1;font:700 22px var(--f-cond);text-transform:uppercase;letter-spacing:.08em;padding:18px 8px;border-radius:12px;border:0;cursor:pointer}
-.tgo{background:var(--carnage);color:var(--carnage-ink)}.treset{background:var(--surface-2);color:var(--ink)}
+.tgo{background:var(--accent);color:var(--accent-ink)}.treset{background:var(--surface-2);color:var(--ink)}
 .tsound{width:100%;max-width:420px;padding:12px;border-radius:10px;border:1px dashed var(--line);background:none;color:var(--muted);font:700 15px var(--f-cond);text-transform:uppercase;letter-spacing:.06em;cursor:pointer}
 .tsound.on{color:var(--green);border:1px solid var(--green)}.tsound.need{color:var(--orange);border:1px solid var(--orange)}
 #home{display:flex;flex-direction:column;gap:14px}
@@ -113,7 +114,7 @@ body:not(.is-login) main{flex:1 0 auto}
   body.v-home .ptext{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   body.v-home .site-foot{padding:0 16px calc(8px + env(safe-area-inset-bottom,0px));gap:6px;margin-top:0}
   body.v-home .site-foot .footnav{margin:0 auto 4px}
-  body.v-home .site-foot .logo{height:34px}
+  body.v-home .site-foot .wordmark{font-size:20px;letter-spacing:.3em}
   body.v-home .site-foot .who,body.v-home .site-foot #installBtn{display:none}
 }
 #home h2{margin-bottom:-6px}
@@ -130,7 +131,7 @@ main .wrap{padding-block:22px 48px}
 .seg button{border:0;background:none;padding:8px 12px;border-radius:6px;cursor:pointer;font-family:var(--f-cond);font-weight:600;text-transform:uppercase;letter-spacing:.06em;font-size:13px;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .spacer{flex:1}
-.btn{border:0;border-radius:8px;padding:11px 16px;cursor:pointer;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:14px;background:var(--carnage);color:var(--carnage-ink);text-decoration:none;display:inline-block;text-align:center}
+.btn{border:0;border-radius:8px;padding:11px 16px;cursor:pointer;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:14px;background:var(--accent);color:var(--accent-ink);text-decoration:none;display:inline-block;text-align:center}
 .btn.ghost{background:var(--surface-2);color:var(--ink)}
 .btn.small{padding:6px 10px;font-size:12px}
 .btn.wide{width:100%}
@@ -144,20 +145,20 @@ h2:first-child{margin-top:0}
 .event{background:var(--surface);border:1px solid var(--line);border-radius:10px;display:grid;grid-template-columns:72px 1fr;overflow:hidden;min-width:0}
 .event.past{opacity:.7}
 .date{background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px 4px;border-right:4px solid var(--orange);text-align:center}
-.event[data-type="tournament"] .date{border-right-color:var(--carnage)}
+.event[data-type="tournament"] .date{border-right-color:var(--accent)}
 .date .mo{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--muted)}
 .date .d{font-family:var(--f-display);font-size:32px;line-height:1}
 .date .wd{font-family:var(--f-cond);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .ebody{padding:12px 14px;min-width:0;display:flex;flex-direction:column;gap:8px}
 .etop{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pill{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--orange)}
-.pill.t{color:var(--carnage)}
+.pill.t{color:var(--accent)}
 .when{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .etitle{font-weight:700;font-size:17px;margin:0;overflow-wrap:anywhere}
 .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .notes{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 .maprow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.maplabel{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--carnage);min-width:36px}
+.maplabel{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--accent);min-width:36px}
 .mapbtn{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;text-decoration:none;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:5px 11px}
 .rsvp{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .rsvp button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;cursor:pointer;font-family:var(--f-cond);font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:13px}
@@ -177,7 +178,7 @@ details.att summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .reason-text{flex-basis:100%;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 
 .post{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
-.post.pinned{border-color:var(--carnage);box-shadow:inset 4px 0 0 var(--carnage)}
+.post.pinned{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
 .phead .nm{font-weight:700}
 .phead .tm{font-size:12px;color:var(--muted)}
 .ptext{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -199,10 +200,10 @@ textarea{min-height:80px;resize:vertical}
 .pb .stat{background:var(--surface-2);border-radius:8px;padding:4px 10px;display:flex;flex-direction:column;min-width:64px}
 .pb .stat small{font-family:var(--f-cond);text-transform:uppercase;letter-spacing:.08em;font-size:10px;color:var(--muted)}
 .pb .stat b{font-family:var(--f-cond);font-size:17px}
-.pbbtn{align-self:center;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-decoration:none;color:var(--carnage-ink);background:var(--carnage);border-radius:8px;padding:8px 12px}
+.pbbtn{align-self:center;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:13px;text-decoration:none;color:var(--accent-ink);background:var(--accent);border-radius:8px;padding:8px 12px}
 
 .atthead{min-width:0}
-.attkicker{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--carnage)}
+.attkicker{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--accent)}
 .atttitle{font-family:var(--f-display);font-size:22px;line-height:1.1;overflow-wrap:anywhere}
 .attother{margin:-6px 0 14px;font-size:13px;color:var(--muted)}
 .attother summary{cursor:pointer;width:max-content}
@@ -232,15 +233,15 @@ table.rec tr:last-child td{border-bottom:0}
 .hero .htop{background:var(--band);color:var(--band-ink);padding:14px 16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}
 .hero .kick{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--orange)}
 .hero .htitle{font-family:var(--f-display);font-size:clamp(22px,5vw,30px);line-height:1.05;overflow-wrap:anywhere}
-.hero .hwhen{font-family:var(--f-cond);font-size:17px;font-variant-numeric:tabular-nums;color:#d8d2da}
-.hero .count{font-family:var(--f-display);font-size:34px;line-height:1;color:var(--carnage)}
+.hero .hwhen{font-family:var(--f-cond);font-size:17px;font-variant-numeric:tabular-nums;color:#d8d8d8}
+.hero .count{font-family:var(--f-display);font-size:34px;line-height:1;color:var(--accent)}
 .hero .hbody{padding:14px 16px;display:flex;flex-direction:column;gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
 .tile{background:var(--surface-2);border-radius:10px;padding:10px 12px;min-width:0}
 .tile small{display:block;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--muted)}
 .tile b{display:block;font-family:var(--f-cond);font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
 .tile span{font-size:13px;color:var(--muted)}
-.tile.paint b{color:var(--carnage)}
+.tile.paint b{color:var(--accent)}
 
 /* weather tile: slow blurred colour field, tinted by the forecast */
 .tile.wx{position:relative;overflow:hidden;min-height:104px;isolation:isolate;color:#fff;background:var(--wx-base)}
@@ -264,24 +265,25 @@ table.rec tr:last-child td{border-bottom:0}
 
 /* login */
 .bglogo{display:none}
-body.is-login{background:#0b090c;min-height:100dvh}
+body.is-login{background:#0b0b0b;min-height:100dvh}
 body.is-login .band{display:none}
 body.is-login main .wrap{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding-block:24px}
 body.is-login .bglogo{display:block;position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .bglogo::before{content:"";position:absolute;left:50%;top:50%;width:min(130vw,900px);aspect-ratio:1;
-  background:url("logo.png") center/contain no-repeat;opacity:.7;filter:saturate(1.15);
+  content:"CRUSADERS";width:auto;aspect-ratio:auto;white-space:nowrap;font-family:var(--f-display);font-weight:900;
+  font-size:min(10vw,150px);letter-spacing:.12em;color:rgba(255,255,255,.07);-webkit-text-stroke:1px rgba(255,255,255,.18);
   transform:translate(-50%,-50%);animation:float 18s ease-in-out infinite}
-.bglogo::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(11,9,12,0) 45%,rgba(11,9,12,.7) 95%)}
+.bglogo::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(11,11,11,0) 45%,rgba(11,11,11,.7) 95%)}
 @keyframes float{
   0%,100%{transform:translate(-50%,-50%)}
   50%{transform:translate(-50%,-52%)}}
 @media (prefers-reduced-motion:reduce){.bglogo::before{animation:none}}
 body.is-login main{position:relative;z-index:1}
 .login{max-width:380px;width:100%;margin:0 auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
-body.is-login .login{background:rgba(20,17,22,.62);border-color:rgba(255,255,255,.12);color:#efeaf0;
+body.is-login .login{background:rgba(22,22,22,.62);border-color:rgba(255,255,255,.12);color:#f0f0f0;
   -webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2);box-shadow:0 24px 70px rgba(0,0,0,.55)}
-body.is-login .login input{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.18);color:#efeaf0}
-body.is-login .login label,body.is-login .login .meta{color:#b9b0bd}
+body.is-login .login input{background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.18);color:#f0f0f0}
+body.is-login .login label,body.is-login .login .meta{color:#b8b8b8}
 body.is-login .notice{position:relative;z-index:1}
 .login h3{font-family:var(--f-display);font-weight:400;font-size:24px;margin:0}
 
@@ -297,7 +299,7 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
 .formerr{color:var(--red);font-size:13px;min-height:1em}
 .dactions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .confirm{display:inline-flex;gap:6px;align-items:center;font-size:13px;flex-wrap:wrap}
-.sectionhead{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--carnage);border-top:1px solid var(--line);padding-top:10px}
+.sectionhead{font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--accent);border-top:1px solid var(--line);padding-top:10px}
 .loginbox{background:var(--surface-2);border-radius:10px;padding:12px;font-size:15px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}
 .loginbox b{font-family:var(--f-cond);letter-spacing:.04em}
 @media (max-width:480px){.row{grid-template-columns:1fr}.event{grid-template-columns:60px 1fr}}
@@ -309,32 +311,32 @@ label > input,label > select,label > textarea{font-family:var(--f-body);text-tra
 .msg.mine{align-self:flex-end;align-items:flex-end}
 .msg .who2{font-family:var(--f-cond);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .msg .bub{background:var(--surface-2);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
-.msg.mine .bub{background:var(--carnage);color:#fff;border-radius:14px 14px 4px 14px}
+.msg.mine .bub{background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px}
 .msg .tm2{font-size:11px;color:var(--muted)}
 .msg .tm2 button{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:11px;cursor:pointer;padding:0 0 0 6px}
 .chatday{align-self:center;font-family:var(--f-cond);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:6px 0 2px}
 .chatbar{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
 .chatbar textarea{flex:1;min-height:44px;max-height:140px;resize:none}
 /* G15 */
-nav .g15tab{color:var(--carnage)}
+nav .g15tab{color:var(--accent)}
 nav .g15tab[aria-selected="true"]{color:#fff}
 .games{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 6px}
 .games button{background:var(--surface);border:2px solid var(--line);border-radius:12px;padding:14px 4px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);font:inherit;min-width:0;cursor:pointer}
 .games button:disabled{cursor:default;opacity:1}
-.games .gn{font-family:var(--f-display);font-size:28px;line-height:1;color:var(--carnage)}
+.games .gn{font-family:var(--f-display);font-size:28px;line-height:1;color:var(--accent)}
 .games .gp{font-family:var(--f-cond);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;text-align:center;overflow-wrap:anywhere;color:var(--muted)}
-.games button.set{border-color:var(--carnage)}
+.games button.set{border-color:var(--accent)}
 .games button.set .gp{color:var(--ink)}
 @media (max-width:480px){.games{gap:5px}.games button{padding:12px 2px}.games .gn{font-size:22px}.games .gp{font-size:11px}}
 .pickgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:10px;max-height:55vh;overflow-y:auto}
 .pickgrid button{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 8px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-align:center}
-.pickgrid button.cur{border-color:var(--carnage);box-shadow:inset 0 0 0 2px var(--carnage)}
-.pickgrid .pkhead{grid-column:1/-1;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--carnage);margin-top:4px}
+.pickgrid button.cur{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.pickgrid .pkhead{grid-column:1/-1;font-family:var(--f-cond);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:12px;color:var(--accent);margin-top:4px}
 .folist{display:flex;flex-direction:column;gap:6px}
 .forow{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .forow .nm{flex:1;font-weight:600}
 .forow .gs{font-family:var(--f-cond);color:var(--muted);font-size:13px}
-.forow .ct{font-family:var(--f-display);font-size:22px;color:var(--carnage);min-width:28px;text-align:right}
+.forow .ct{font-family:var(--f-display);font-size:22px;color:var(--accent);min-width:28px;text-align:right}
 </style>
 </head>
 <body class="is-login">
@@ -346,6 +348,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
     <div id="notice" class="notice" hidden></div>
 
     <form class="login" id="loginForm" hidden>
+      <h1 class="loginmark">CRUSADERS</h1>
       <h3>Log in</h3>
       <label for="liUser">Username<input id="liUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
       <label for="liPass">Password<input id="liPass" type="password" autocomplete="current-password" required></label>
@@ -454,8 +457,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
     <button type="button" data-view="roster">Roster</button>
     <button type="button" data-view="buzzer" class="buzztab">Buzzer</button>
   </nav>
-  <img src="logo.png" alt="Absolute Carnage" class="logo" id="logo" onerror="this.hidden=true;document.getElementById('wordmark').hidden=false">
-  <h1 id="wordmark" hidden>ABSOLUTE <span>CARNAGE</span></h1>
+  <h1 id="wordmark" class="wordmark">CRUSADERS</h1>
   <button class="who" id="who" hidden aria-label="My account"><b id="whoName"></b><span class="role" id="whoRole"></span></button>
   <button class="btn" id="installBtn" hidden>Add to Home Screen</button>
 </footer>
@@ -466,7 +468,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
   <ol class="steps">
     <li>Tap the <b>Share</b> button at the bottom of Safari (the square with the arrow pointing up).</li>
     <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
-    <li>Tap <b>Add</b>. The Carnage icon shows up on your home screen.</li>
+    <li>Tap <b>Add</b>. The Crusaders icon shows up on your home screen.</li>
   </ol>
   <div class="meta" id="iosNote">On iPhone this only works in Safari. If you opened the link in another app, open it in Safari first.</div>
   <div class="dactions"><button type="submit" class="btn">Got it</button></div>
@@ -485,6 +487,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
     <label for="evTime">Start time<input id="evTime" type="time"></label>
   </div>
   <label for="evField" id="evFieldWrap">Practice field<select id="evField">
+    <option value="bearridge">Bear Ridge (Jasper, GA)</option>
     <option value="wellford">PBC Wellford</option>
     <option value="greensboro">PBC Greensboro</option>
     <option value="palmetto">Palmetto Hills (Rock Hill)</option>
@@ -515,7 +518,7 @@ nav .g15tab[aria-selected="true"]{color:#fff}
     <label for="plPbId">PBLeagues ID<input id="plPbId" maxlength="12" inputmode="numeric" placeholder="1234-5678"></label>
   </div>
   <div class="row">
-    <label for="plPbClass">PBLeagues class<input id="plPbClass" maxlength="20" placeholder="D4"></label>
+    <label for="plPbClass">PBLeagues class<input id="plPbClass" maxlength="20" placeholder="D5"></label>
     <label for="plRole" id="plRoleWrap">Role<select id="plRole"><option value="player">Player</option><option value="admin">Admin</option></select></label>
   </div>
   <label for="plPbUrl">PBLeagues profile link<input id="plPbUrl" maxlength="300" inputmode="url" placeholder="https://pbleagues.com/… (optional)"></label>
@@ -561,8 +564,8 @@ nav .g15tab[aria-selected="true"]{color:#fff}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=21"></script>
+<script src="config.js?v=22"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
