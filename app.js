@@ -65,6 +65,7 @@
     $("#txDlg").showModal();
   }
   document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
+  document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => showView("home")));
 
   async function adminCall(body) {
     const { data, error } = await sb.functions.invoke("admin-users", { body });
@@ -108,10 +109,10 @@
   // ---------- tabs ----------
   try { const v = localStorage.getItem("ac.view"); if (v) S.view = v; } catch (e) {}
   function showView(v) {
-    if (!["home","schedule","bulletin","chat","g15","attendance","roster","buzzer"].includes(v)) v = "home";
+    if (!["home","schedule","bulletin","chat","g15","attendance","roster","buzzer","dues"].includes(v)) v = "home";
     S.view = v;
     document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
-    for (const s of ["home","schedule","bulletin","chat","g15","attendance","roster","buzzer"]) $("#view-" + s).hidden = s !== v;
+    for (const s of ["home","schedule","bulletin","chat","g15","attendance","roster","buzzer","dues"]) $("#view-" + s).hidden = s !== v;
     document.body.classList.toggle("buzz", v === "buzzer");
     document.body.classList.toggle("v-home", v === "home");
     if (v === "chat") setTimeout(() => chatScroll(true), 0);
@@ -258,6 +259,9 @@
   function liveUpdates() {
     if (channel) sb.removeChannel(channel);
     channel = sb.channel("carnage");
+    channel.on("postgres_changes", { event: "*", schema: "public", table: "dues_payments" }, () => {
+      clearTimeout(reloadTimers.dues); reloadTimers.dues = setTimeout(refreshDues, 300);
+    });
     for (const t of ["players","events","rsvps","attendance","posts","messages","first_outs"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => {
         clearTimeout(reloadTimers[t]);
@@ -275,13 +279,13 @@
       await loadTable("players");
       if (!S.me) { notice("Your login isn't linked to a roster spot. Ask an admin.", "warn"); }
       await Promise.all(["player_private","events","rsvps","attendance","posts","messages","first_outs"].map(loadTable));
-      loadConfig();
+      await loadDues(); loadConfig();
       S.loaded = true; render(); liveUpdates(); loadTimer();
     } catch (e) { notice("The team data couldn't load. Check your connection and refresh.", "warn"); }
   }
   function stopApp() {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    Object.assign(S, { cfg: {}, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [], foEvent: null, loaded: false });
+    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [], foEvent: null, loaded: false });
     $("#app").hidden = true; $("#who").hidden = true; $("#loginForm").hidden = false; notice("");
     document.body.classList.add("is-login");
   }
@@ -301,7 +305,7 @@
     $("#whoName").textContent = S.me ? S.me.name : "Signed in";
     $("#whoRole").textContent = isAdmin() ? "Admin" : (S.me ? "Player" : "");
     $("#addEvent").hidden = !isAdmin(); $("#addPlayer").hidden = !isAdmin();
-    renderHome(); renderSchedule(); renderPosts(); renderChat(); renderG15(); renderAttendance(); renderRoster();
+    renderHome(); renderSchedule(); renderPosts(); renderChat(); renderG15(); renderAttendance(); renderRoster(); renderDues();
   }
 
   // ---------- weather (Open-Meteo: free, no key) ----------
@@ -590,8 +594,9 @@
   // team settings (paypal link + QR live here, logged-in read only)
   S.cfg = {};
   async function loadConfig() {
-    const { data } = await sb.from("app_config").select("key,value").in("key", ["paypal_url", "paypal_qr", "dues_text"]);
+    const { data } = await sb.from("app_config").select("key,value").in("key", ["paypal_url", "paypal_qr", "dues_text", "dues_plan", "treasurer"]);
     (data || []).forEach(r => S.cfg[r.key] = r.value);
+    try { S.cfg.plan = S.cfg.dues_plan ? JSON.parse(S.cfg.dues_plan) : null; } catch (e) { S.cfg.plan = null; }
     if (S.cfg.paypal_qr) {
       const { data: d } = await sb.storage.from("bulletin").createSignedUrl(S.cfg.paypal_qr, 12 * 3600);
       if (d) S.cfg.qrUrl = d.signedUrl;
@@ -603,8 +608,154 @@
     return el("article", { class: "dues" },
       S.cfg.qrUrl ? el("button", { class: "qrthumb", type: "button", "aria-label": "Show the PayPal QR code", onclick: () => $("#qrDlg").showModal() },
         el("img", { src: S.cfg.qrUrl, alt: "" })) : null,
-      el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }), el("span", { text: S.cfg.dues_text || "" })),
-      el("a", { class: "btn", href: S.cfg.paypal_url, target: "_blank", rel: "noopener" }, "Pay with PayPal"));
+      el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }), el("span", { text: S.cfg.dues_text || "" }),
+        myDuesLine() ? el("span", { class: "mine", text: myDuesLine() }) : null),
+      el("div", { class: "duesbtns" },
+        el("a", { class: "btn", href: S.cfg.paypal_url, target: "_blank", rel: "noopener" }, "Pay with PayPal"),
+        el("button", { class: "btn ghost", type: "button", onclick: () => { showView("dues"); window.scrollTo({ top: 0 }); } }, isAdmin() ? "Dues ledger" : "My dues")));
+  }
+
+
+  // ---------- dues ledger ----------
+  // Players report a payment (pending); only the treasurer (Rob) confirms. Players see their own rows,
+  // admins see everyone's (database rules enforce it). Team totals come from dues_collected().
+  S.dues = []; S.collected = null;
+  const isTreasurer = () => !!(S.me && S.cfg.treasurer && S.cfg.treasurer === S.me.id);
+  const plan = () => S.cfg.plan || null;
+  const usd = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const monthLabel = (ym) => { const [y, m] = ym.split("-"); return MONTHS[+m - 1] + " " + y; };
+  const thisYm = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); };
+  const duesFor = (pid) => { const p = S.players[pid], P = plan(); return !P ? 0 : (p && p.title === "Coach" ? P.coach : P.player); };
+  const payment = (pid, ym) => S.dues.find(r => r.player_id === pid && r.month.slice(0, 7) === ym) || null;
+  const payers = () => Object.values(S.players).sort((a, b) => (a.title === "Coach") - (b.title === "Coach") || a.name.localeCompare(b.name));
+  async function loadDues() {
+    const [{ data }, c] = await Promise.all([sb.from("dues_payments").select("*"), sb.rpc("dues_collected")]);
+    S.dues = data || []; S.collected = c && !c.error ? Number(c.data) : null;
+  }
+  function monthStatus(pid, ym) {
+    const r = payment(pid, ym);
+    if (r) return r.status;                       // confirmed | pending
+    return ym <= thisYm() ? "due" : "upcoming";
+  }
+  function teamSummary() {
+    const P = plan(); if (!P) return null;
+    const today = ymd(new Date());
+    const spent = P.costs.filter(c => c.date <= today).reduce((a, c) => a + c.amount, 0);
+    const got = S.collected || 0, fronted = Math.max(0, spent - got);
+    const next = P.costs.find(c => c.date > today);
+    const pct = Math.min(100, Math.round(got / P.target * 100));
+    return el("article", { class: "dsum" },
+      el("div", { class: "dtop" }, el("b", { text: "Team dues" + (P.proposed ? " (proposed)" : "") }), el("span", { text: usd(got) + " of " + usd(P.target) })),
+      el("div", { class: "bar" }, el("i", { style: "width:" + pct + "%" })),
+      el("div", { class: "dstats" },
+        el("div", {}, el("small", { text: "Collected" }), el("b", { text: usd(got) })),
+        el("div", {}, el("small", { text: "Spent on events" }), el("b", { text: usd(spent) })),
+        el("div", {}, el("small", { text: fronted ? "Rob is fronting" : "Next event" }),
+          el("b", { text: fronted ? usd(fronted) : (next ? usd(next.amount) : "–") }),
+          !fronted && next ? el("span", { text: next.label + ", " + MONTHS[+next.date.slice(5, 7) - 1] + " " + +next.date.slice(8) }) : null)));
+  }
+  const STATUS_TXT = { confirmed: "Paid", pending: "Waiting for Rob", due: "Due", upcoming: "Upcoming" };
+  function renderDues() {
+    const box = $("#dues"); if (!box) return; box.replaceChildren();
+    const P = plan();
+    if (!P) { box.append(el("div", { class: "empty" }, el("b", { text: "Dues aren't set up yet" }))); return; }
+    box.append(teamSummary());
+    if (S.cfg.paypal_url) box.append(el("a", { class: "btn wide", href: S.cfg.paypal_url, target: "_blank", rel: "noopener" }, "Pay with PayPal"));
+
+    // pending queue (admins see it; only Rob can act)
+    if (isAdmin()) {
+      const pend = S.dues.filter(r => r.status === "pending").sort((a, b) => a.month.localeCompare(b.month));
+      box.append(el("h2", { text: "Waiting for Rob to confirm" + (pend.length ? " (" + pend.length + ")" : "") }));
+      box.append(pend.length ? el("div", { class: "dlist" }, pend.map(r => el("div", { class: "drow pend" },
+        el("div", { class: "dwho" }, el("b", { text: nameOf(r.player_id) }),
+          el("span", { text: monthLabel(r.month.slice(0, 7)) + " · " + usd(r.amount) + " · " + r.method + (r.note ? " · " + r.note : "") })),
+        isTreasurer() ? el("div", { class: "dbtns" },
+          el("button", { class: "btn small", type: "button", onclick: () => confirmPay(r) }, "Confirm"),
+          confirmBtn("Reject", "Remove this payment report?", async () => { const { error } = await sb.from("dues_payments").delete().eq("id", r.id); if (error) throw error; await refreshDues(); })) : null)))
+        : el("div", { class: "meta", text: "Nothing waiting." }));
+    }
+
+    // my months
+    if (S.me) {
+      box.append(el("h2", { text: "My dues · " + usd(duesFor(S.me.id)) + " a month" }));
+      box.append(el("div", { class: "dlist" }, P.months.map(ym => {
+        const st = monthStatus(S.me.id, ym), r = payment(S.me.id, ym);
+        return el("div", { class: "drow s-" + st },
+          el("div", { class: "dwho" }, el("b", { text: monthLabel(ym) }), el("span", { text: STATUS_TXT[st] + (r ? " · " + usd(r.amount) : "") })),
+          el("div", { class: "dbtns" },
+            st === "pending" ? confirmBtn("Cancel", "Take back this payment report?", async () => { const { error } = await sb.from("dues_payments").delete().eq("id", r.id); if (error) throw error; await refreshDues(); }) : null,
+            st === "due" || st === "upcoming" ? el("button", { class: "btn small" + (st === "upcoming" ? " ghost" : ""), type: "button", onclick: () => openPay(S.me.id, ym) }, "I paid") : null,
+            st === "confirmed" ? el("span", { class: "check", text: "✓" }) : null));
+      })));
+    }
+
+    // everyone (admins only)
+    if (isAdmin()) {
+      const cur = thisYm();
+      box.append(el("h2", { text: "Everyone" }));
+      const head = el("tr", {}, el("th", { text: "" }), P.months.map(ym => el("th", { text: MONTHS[+ym.slice(5) - 1].slice(0, 3) })), el("th", { text: "Behind" }));
+      const rows = payers().map(p => {
+        let behind = 0;
+        const cells = P.months.map(ym => {
+          const st = monthStatus(p.id, ym); if (st === "due") behind++;
+          const mark = { confirmed: "✓", pending: "…", due: "!", upcoming: "" }[st];
+          return el("td", { class: "c-" + st + (ym === cur ? " now" : "") },
+            isTreasurer() ? el("button", { type: "button", "aria-label": p.name + " " + monthLabel(ym) + ": " + STATUS_TXT[st], onclick: () => openPay(p.id, ym) }, mark) : mark);
+        });
+        return el("tr", {}, el("th", { class: "nm", text: p.name + (p.title === "Coach" ? " (C)" : "") }), cells,
+          el("td", { class: behind ? "behind" : "", text: behind ? usd(behind * duesFor(p.id)) : "–" }));
+      });
+      box.append(el("div", { class: "gridwrap" }, el("table", { class: "dgrid" }, el("thead", {}, head), el("tbody", {}, rows))));
+      box.append(el("div", { class: "meta", text: "✓ paid · … waiting for Rob · ! due, not paid" + (isTreasurer() ? " · tap a box to record or change a payment" : "") }));
+    }
+  }
+  async function refreshDues() { await loadDues(); render(); }
+  async function confirmPay(r) {
+    const { error } = await sb.from("dues_payments").update({ status: "confirmed", confirmed_by: S.me.id, confirmed_at: new Date().toISOString() }).eq("id", r.id);
+    if (error) { notice("Couldn't confirm that payment.", "warn"); return; }
+    await refreshDues();
+  }
+  let payCtx = null;
+  function openPay(pid, ym) {
+    const P = plan(), r = payment(pid, ym), treas = isTreasurer(), self = S.me && pid === S.me.id;
+    payCtx = { pid, row: r };
+    $("#payTitle").textContent = treas && !self ? "Payment: " + nameOf(pid) : (treas ? "Record my payment" : "I paid my dues");
+    $("#payMonth").replaceChildren(...P.months.map(m => el("option", { value: m, text: monthLabel(m) + (payment(pid, m) && m !== ym ? " (already in)" : "") })));
+    $("#payMonth").value = ym; $("#payMonth").disabled = !!r;
+    $("#payAmt").value = r ? r.amount : duesFor(pid); $("#payAmt").readOnly = !treas;
+    $("#payMethod").value = r ? r.method : "paypal"; $("#payNote").value = r ? r.note || "" : "";
+    $("#payHint").textContent = treas ? "Saving marks it paid (confirmed)." : "Rob confirms it once he sees the money.";
+    $("#payDel").hidden = !(treas && r); $("#payErr").textContent = "";
+    $("#payDlg").showModal();
+  }
+  $("#payForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const treas = isTreasurer(), { pid, row } = payCtx, ym = $("#payMonth").value;
+    const amount = Number($("#payAmt").value);
+    if (!(amount > 0)) { $("#payErr").textContent = "Enter the amount."; return; }
+    if (!row && payment(pid, ym)) { $("#payErr").textContent = "That month already has a payment."; return; }
+    const body = { amount, method: $("#payMethod").value, note: $("#payNote").value.trim() || null };
+    $("#paySave").disabled = true;
+    let res;
+    if (row) res = await sb.from("dues_payments").update(Object.assign(body, treas ? { status: "confirmed", confirmed_by: S.me.id, confirmed_at: new Date().toISOString() } : {})).eq("id", row.id);
+    else res = await sb.from("dues_payments").insert(Object.assign(body, { player_id: pid, month: ym + "-01", reported_by: S.me.id },
+      treas ? { status: "confirmed", confirmed_by: S.me.id, confirmed_at: new Date().toISOString() } : { status: "pending" }));
+    $("#paySave").disabled = false;
+    if (res.error) { $("#payErr").textContent = "That didn't save. Try again."; return; }
+    $("#payDlg").close(); await refreshDues();
+  });
+  $("#payDel").addEventListener("click", async () => {
+    if (!payCtx || !payCtx.row || !confirm("Remove this payment?")) return;
+    const { error } = await sb.from("dues_payments").delete().eq("id", payCtx.row.id);
+    if (error) { $("#payErr").textContent = "Couldn't remove it."; return; }
+    $("#payDlg").close(); await refreshDues();
+  });
+  function myDuesLine() {
+    const P = plan(); if (!P || !S.me) return null;
+    const paid = P.months.filter(m => monthStatus(S.me.id, m) === "confirmed").length;
+    const due = P.months.filter(m => monthStatus(S.me.id, m) === "due").length;
+    const pend = P.months.filter(m => monthStatus(S.me.id, m) === "pending").length;
+    return paid + " of " + P.months.length + " months paid" + (pend ? " · " + pend + " waiting for Rob" : "") + (due ? " · " + due + " due" : "");
   }
 
   // bulletin attachments: private bucket, short-lived signed links made after each load
