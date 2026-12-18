@@ -434,16 +434,15 @@
           el("div", { class: "maps" }, mapRow("Field", e.location), mapRow("Stay", e.lodging, e.lodging_url)),
           e.notes ? el("div", { class: "notes", text: e.notes }) : null)));
     });
-    const latest = [...S.posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    const latest = [...S.posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 2);   // newest 2 (Rob)
     const dc = duesCard(); if (dc) box.append(el("h2", { text: "Pay dues" }), dc);
     box.append(el("h2", { text: "Latest on the bulletin" }));
-    box.append(latest
-      ? el("article", { class: "post" + (latest.pinned ? " pinned" : "") },
-          el("div", { class: "phead" }, el("div", { class: "nm", text: nameOf(latest.player_id) }), el("div", { class: "tm", text: ago(latest.created_at) })),
-          latest.text && latest.text.trim() ? el("div", { class: "ptext", text: latest.text }) : null,
-          fileCard(latest, true),
-          el("div", { class: "eactions" }, el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Open the bulletin")))
-      : el("div", { class: "empty" }, el("b", { text: "Nothing posted yet" }), el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Write the first post")));
+    if (!latest.length) box.append(el("div", { class: "empty" }, el("b", { text: "Nothing posted yet" }), el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Write the first post")));
+    latest.forEach((p, k) => box.append(el("article", { class: "post" + (p.pinned ? " pinned" : "") },
+      el("div", { class: "phead" }, el("div", { class: "nm", text: nameOf(p.player_id) }), el("div", { class: "tm", text: ago(p.created_at) })),
+      p.text && p.text.trim() ? el("div", { class: "ptext", text: p.text }) : null,
+      fileCard(p, true),
+      k === latest.length - 1 ? el("div", { class: "eactions" }, el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Open the bulletin")) : null)));
   }
 
   // schedule + RSVP
