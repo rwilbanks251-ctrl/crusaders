@@ -1,4 +1,4 @@
-// Absolute Carnage team hub — web app (Supabase backend). Phone-first.
+// Crusaders team hub — web app (Supabase backend). Phone-first.
 (() => {
   "use strict";
   const CFG = window.CARNAGE_CONFIG || {};
@@ -55,7 +55,7 @@
     return "sms:" + num + (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? "&" : "?") + "body=" + encodeURIComponent(body);
   }
   function showLoginText(name, username, password, phone) {
-    const body = "Absolute Carnage team site: " + siteUrl() + "\nUsername: " + username + "\nPassword: " + password + "\nChange your password after you log in (tap your name at the top).";
+    const body = "Crusaders team site: " + siteUrl() + "\nUsername: " + username + "\nPassword: " + password + "\nChange your password after you log in (tap your name at the top).";
     $("#txBox").replaceChildren(el("div", { text: name }), el("div", {}, "Site: ", el("b", { text: siteUrl() })),
       el("div", {}, "Username: ", el("b", { text: username })), el("div", {}, "Password: ", el("b", { text: password })));
     const a = $("#txSms");
@@ -532,6 +532,7 @@
 
   // events (admin)
   const FIELDS = {
+    bearridge:  "Bear Ridge Paintball, 8795 Hwy 53 East, Jasper, GA 30143",
     wellford:   "PBC Wellford, 318 Tucapau Rd, Wellford, SC 29385",
     greensboro: "PBC Greensboro, 6106 Burlington Rd, Gibsonville, NC 27249",
     palmetto:   "Palmetto Hills Paintball, 1481 Anderson Rd S, Rock Hill, SC 29730",
@@ -552,7 +553,7 @@
     $("#evNotes").value = e ? e.notes || "" : ""; $("#evErr").textContent = "";
     $("#evPaint").value = e && e.paint_cases != null ? e.paint_cases : "";
     const known = Object.entries(FIELDS).find(([, a]) => e && e.location === a);
-    $("#evField").value = e ? (known ? known[0] : (e.location ? "other" : "wellford")) : "wellford";
+    $("#evField").value = e ? (known ? known[0] : (e.location ? "other" : "other")) : "bearridge";
     syncFieldUi();
     $("#eventDlg").showModal();
   }
