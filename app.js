@@ -604,7 +604,7 @@
       el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }), el("span", { text: S.cfg.dues_text || "" }),
         myDuesLine() ? el("span", { class: "mine", text: myDuesLine() }) : null),
       el("div", { class: "duesbtns" },
-        el("a", { class: "btn", href: S.cfg.paypal_url, target: "_blank", rel: "noopener" }, "Pay with PayPal"),
+        el("a", { class: "btn", href: payLink(), target: "_blank", rel: "noopener" }, "Pay with PayPal"),
         el("button", { class: "btn ghost", type: "button", onclick: () => { showView("dues"); window.scrollTo({ top: 0 }); } }, isAdmin() ? "Dues ledger" : "My dues")));
   }
 
@@ -653,7 +653,7 @@
     const P = plan();
     if (!P) { box.append(el("div", { class: "empty" }, el("b", { text: "Dues aren't set up yet" }))); return; }
     box.append(teamSummary());
-    if (S.cfg.paypal_url) box.append(el("a", { class: "btn wide", href: S.cfg.paypal_url, target: "_blank", rel: "noopener" }, "Pay with PayPal"));
+    if (S.cfg.paypal_url) box.append(el("a", { class: "btn wide", href: payLink(), target: "_blank", rel: "noopener" }, "Pay with PayPal"));
 
     // pending queue (admins see it; only Rob can act)
     if (isAdmin()) {
@@ -743,6 +743,11 @@
     if (error) { $("#payErr").textContent = "Couldn't remove it."; return; }
     $("#payDlg").close(); await refreshDues();
   });
+  // PayPal.me link with this person's monthly amount filled in (paypal.me/<name>/<amount>)
+  function payLink() {
+    const base = (S.cfg.paypal_url || "").replace(/\/+$/, ""), amt = S.me ? duesFor(S.me.id) : 0;
+    return /paypal\.me\//i.test(base) && amt ? base + "/" + amt : base;
+  }
   function myDuesLine() {
     const P = plan(); if (!P || !S.me) return null;
     const paid = P.months.filter(m => monthStatus(S.me.id, m) === "confirmed").length;
