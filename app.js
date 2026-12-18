@@ -250,7 +250,7 @@
     else if (t === "events") { const { data } = await sb.from("events").select("*").order("date"); S.events = data || []; }
     else if (t === "rsvps") { const { data } = await sb.from("rsvps").select("*"); S.rsvps = data || []; }
     else if (t === "attendance") { const { data } = await sb.from("attendance").select("*"); S.att = data || []; }
-    else if (t === "posts") { const { data } = await sb.from("posts").select("*").order("created_at", { ascending: false }).limit(100); S.posts = data || []; }
+    else if (t === "posts") { const { data } = await sb.from("posts").select("*").order("created_at", { ascending: false }).limit(100); S.posts = data || []; signPostFiles(); }
     else if (t === "messages") { const { data } = await sb.from("messages").select("*").order("created_at", { ascending: false }).limit(300); S.msgs = (data || []).reverse(); }
     else if (t === "first_outs") { const { data } = await sb.from("first_outs").select("*"); S.fo = data || []; }
   }
@@ -434,7 +434,8 @@
     box.append(latest
       ? el("article", { class: "post" + (latest.pinned ? " pinned" : "") },
           el("div", { class: "phead" }, el("div", { class: "nm", text: nameOf(latest.player_id) }), el("div", { class: "tm", text: ago(latest.created_at) })),
-          el("div", { class: "ptext", text: latest.text }),
+          latest.text && latest.text.trim() ? el("div", { class: "ptext", text: latest.text }) : null,
+          fileCard(latest, true),
           el("div", { class: "eactions" }, el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Open the bulletin")))
       : el("div", { class: "empty" }, el("b", { text: "Nothing posted yet" }), el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Write the first post")));
   }
@@ -583,6 +584,30 @@
     $("#eventDlg").close(); await loadTable("events"); render();
   });
 
+  // bulletin attachments: private bucket, short-lived signed links made after each load
+  const SIGNED = {};
+  async function signPostFiles() {
+    const now = Date.now(), want = [];
+    S.posts.forEach(p => [p.file_path, p.preview_path].forEach(x => { if (x && !(SIGNED[x] && SIGNED[x].exp > now + 60000)) want.push(x); }));
+    if (!want.length) return;
+    const { data, error } = await sb.storage.from("bulletin").createSignedUrls(want, 6 * 3600);
+    if (error || !data) return;
+    data.forEach(d => { if (d.signedUrl) SIGNED[d.path] = { url: d.signedUrl, exp: now + 6 * 3600 * 1000 }; });
+    if (S.loaded) render();
+  }
+  const signedUrl = (path) => path && SIGNED[path] ? SIGNED[path].url : null;
+  function fileCard(p, compact) {
+    if (!p.file_path) return null;
+    const url = signedUrl(p.file_path), prev = !compact && signedUrl(p.preview_path);
+    const isPdf = /\.pdf$/i.test(p.file_path), isImg = !isPdf;
+    const name = p.file_name || p.file_path.split("/").pop();
+    return el("a", { class: "pfile" + (compact ? " compact" : ""), href: url || "#", target: "_blank", rel: "noopener",
+        onclick: url ? null : (ev) => { ev.preventDefault(); notice("Still loading that file. Try again in a second.", "warn"); signPostFiles(); } },
+      prev ? el("img", { class: "pprev", src: prev, alt: "" }) : (isImg && !compact && url ? el("img", { class: "pprev photo", src: url, alt: "" }) : null),
+      el("div", { class: "pfrow" }, el("span", { class: "pfbadge", text: isPdf ? "PDF" : "IMG" }), el("span", { class: "pfname", text: name }),
+        el("span", { class: "pfopen", text: "Open" })));
+  }
+
   // bulletin
   function renderPosts() {
     const box = $("#posts"); box.replaceChildren();
@@ -593,22 +618,38 @@
       const mine = S.me && p.player_id === S.me.id;
       return el("article", { class: "post" + (p.pinned ? " pinned" : "") },
         el("div", { class: "phead" }, el("div", { class: "nm", text: nameOf(p.player_id) }), el("div", { class: "tm", text: (p.pinned ? "Pinned · " : "") + ago(p.created_at) })),
-        el("div", { class: "ptext", text: p.text }),
+        p.text && p.text.trim() ? el("div", { class: "ptext", text: p.text }) : null,
+        fileCard(p, false),
         (isAdmin() || mine) ? el("div", { class: "eactions" },
           isAdmin() ? el("button", { class: "linkbtn", type: "button", onclick: async () => { const { error } = await sb.from("posts").update({ pinned: !p.pinned }).eq("id", p.id); if (error) notice("Couldn't change the pin.", "warn"); } }, p.pinned ? "Unpin" : "Pin") : null,
-          confirmBtn("Delete", "Delete this post?", async () => { const { error } = await sb.from("posts").delete().eq("id", p.id); if (error) throw error; })) : null);
+          confirmBtn("Delete", "Delete this post?", async () => { const { error } = await sb.from("posts").delete().eq("id", p.id); if (error) throw error;
+            const files = [p.file_path, p.preview_path].filter(Boolean); if (files.length) await sb.storage.from("bulletin").remove(files); })) : null);
     })));
   }
   $("#postBtn").addEventListener("click", async () => {
-    const text = $("#postText").value.trim();
-    if (!text) { $("#postErr").textContent = "Write something first."; return; }
+    const text = $("#postText").value.trim(), file = $("#postFile").files[0] || null;
+    if (!text && !file) { $("#postErr").textContent = "Write something or attach a file first."; return; }
     if (!S.me) { $("#postErr").textContent = "Your login isn't linked to a roster spot yet."; return; }
+    if (file && file.size > 15 * 1024 * 1024) { $("#postErr").textContent = "That file is over 15 MB."; return; }
     $("#postBtn").disabled = true; $("#postErr").textContent = "";
-    const { error } = await sb.from("posts").insert({ player_id: S.me.id, text });
+    const row = { player_id: S.me.id, text };
+    if (file) {
+      const safe = file.name.replace(/[^A-Za-z0-9._ -]+/g, "").replace(/\s+/g, "_").slice(-80) || "file";
+      const path = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())) + "/" + safe;
+      $("#postBtn").textContent = "Uploading…";
+      const up = await sb.storage.from("bulletin").upload(path, file, { contentType: file.type || undefined });
+      $("#postBtn").textContent = "Post";
+      if (up.error) { $("#postBtn").disabled = false; $("#postErr").textContent = "The file didn't upload. Try again."; return; }
+      Object.assign(row, { file_path: path, file_name: file.name });
+    }
+    const { error } = await sb.from("posts").insert(row);
     $("#postBtn").disabled = false;
     if (error) { $("#postErr").textContent = "That didn't post. Try again."; return; }
-    $("#postText").value = ""; await loadTable("posts"); render();
+    $("#postText").value = ""; clearPostFile(); await loadTable("posts"); render();
   });
+  function clearPostFile() { $("#postFile").value = ""; $("#postFileName").textContent = ""; $("#postFileClear").hidden = true; }
+  $("#postFile").addEventListener("change", () => { const f = $("#postFile").files[0]; $("#postFileName").textContent = f ? f.name : ""; $("#postFileClear").hidden = !f; });
+  $("#postFileClear").addEventListener("click", clearPostFile);
 
   // ---------- chat ----------
   function chatScroll(force) {
