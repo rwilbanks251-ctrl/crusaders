@@ -650,7 +650,7 @@
       el("div", { class: "dstats" },
         el("div", {}, el("small", { text: "Collected" }), el("b", { text: usd(got) })),
         el("div", {}, el("small", { text: "Spent on events" }), el("b", { text: usd(spent) })),
-        el("div", {}, el("small", { text: fronted ? "Rob is fronting" : "Next event" }),
+        el("div", {}, el("small", { text: fronted ? "Fronted" : "Next event" }),
           el("b", { text: fronted ? usd(fronted) : (next ? usd(next.amount) : "–") }),
           !fronted && next ? el("span", { text: next.label + ", " + MONTHS[+next.date.slice(5, 7) - 1] + " " + +next.date.slice(8) }) : null)));
   }
