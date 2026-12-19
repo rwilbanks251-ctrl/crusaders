@@ -401,10 +401,35 @@ body:not(.is-login) #app > section:not([hidden]){flex:1 0 auto;display:flex;flex
 body:not(.is-login) #home{flex:1 0 auto}
 body:not(.is-login) #posts,body:not(.is-login) #roster,body:not(.is-login) #schedule,body:not(.is-login) #dues{flex:1 0 auto}
 body:not(.is-login) #view-chat .chat{flex:1 1 auto;max-height:calc(100dvh - var(--navh) - 150px)}
+
+/* nav: 6 tabs for players (3 per row on phones), 8 for coaches (4 per row) */
+@media (max-width:640px){ nav[data-cols="3"] button{flex-basis:33.333%} }
+/* photos tab */
+.phgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.ph{aspect-ratio:1;border:0;padding:0;border-radius:8px;overflow:hidden;background:var(--surface-2);cursor:pointer}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+#photoAddBtn{cursor:pointer}
+#photoAddBtn.busy{opacity:.6;pointer-events:none}
+.phdlg{width:min(920px,calc(100vw - 16px))}
+.phdlg img{display:block;width:100%;max-height:calc(100dvh - 160px);object-fit:contain;background:#000;border-radius:8px}
+.phdlg a.btn:not([href]){opacity:.5;pointer-events:none}
+/* rotating photo background (behind everything, dimmed so cards stay readable) */
+#bgPhotos{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#000}
+#bgPhotos .bgimg{position:absolute;inset:-4%;background:center/cover no-repeat;opacity:0;transition:opacity 2.2s ease}
+#bgPhotos .bgimg.on{opacity:1}
+#bgPhotos .bgimg.drift{animation:bgdrift 11s ease-out forwards}
+@keyframes bgdrift{from{transform:scale(1.1) translate(1.5%,1%)}to{transform:scale(1) translate(0,0)}}
+#bgPhotos::after{content:"";position:absolute;inset:0;background:var(--bg);opacity:.8}
+@media (prefers-reduced-motion:reduce){#bgPhotos .bgimg.drift{animation:none}#bgPhotos .bgimg{transition:none}}
+body.has-bg:not(.is-login){background:transparent}
+html:has(body.has-bg){background:var(--bg)}
+body.has-bg main,body.has-bg .site-foot{position:relative;z-index:1}
+body.is-login #bgPhotos{display:none}
 </style>
 </head>
 <body class="is-login">
 <div class="bglogo" aria-hidden="true"></div>
+<div id="bgPhotos" aria-hidden="true" hidden><div class="bgimg"></div><div class="bgimg"></div></div>
 
 
 <main>
@@ -452,14 +477,12 @@ body:not(.is-login) #view-chat .chat{flex:1 1 auto;max-height:calc(100dvh - var(
         <div id="posts"></div>
       </section>
 
-      <section id="view-chat" hidden>
-        <div class="chat" id="chatList" aria-live="polite"></div>
-        <form class="chatbar" id="chatForm">
-          <label for="chatText" class="sr">Message</label>
-          <textarea id="chatText" rows="1" maxlength="1000" placeholder="Message the team"></textarea>
-          <button class="btn" type="submit" id="chatBtn">Send</button>
-        </form>
-        <div class="formerr" id="chatErr"></div>
+      <section id="view-photos" hidden>
+        <div class="toolbar"><div class="atthead"><div class="attkicker">Team photos</div><div class="meta" id="photoCount"></div></div><div class="spacer"></div>
+          <label class="btn" id="photoAddBtn" for="photoFiles">+ Add photos</label>
+          <input type="file" id="photoFiles" accept="image/*" multiple hidden></div>
+        <div class="meta" id="photoMsg"></div>
+        <div class="phgrid" id="photoGrid"></div>
       </section>
 
       <section id="view-g15" hidden>
@@ -523,9 +546,9 @@ body:not(.is-login) #view-chat .chat{flex:1 1 auto;max-height:calc(100dvh - var(
     <button type="button" data-view="home">Home</button>
     <button type="button" data-view="schedule">Schedule</button>
     <button type="button" data-view="bulletin">Bulletin</button>
-    <button type="button" data-view="chat">Chat</button>
-    <button type="button" data-view="g15" class="g15tab">G15</button>
-    <button type="button" data-view="attendance">Attendance</button>
+    <button type="button" data-view="photos">Photos</button>
+    <button type="button" data-view="g15" class="g15tab" data-admin hidden>G15</button>
+    <button type="button" data-view="attendance" data-admin hidden>Attendance</button>
     <button type="button" data-view="roster">Roster</button>
     <button type="button" data-view="buzzer" class="buzztab">Buzzer</button>
   </nav>
@@ -546,6 +569,14 @@ body:not(.is-login) #view-chat .chat{flex:1 1 auto;max-height:calc(100dvh - var(
   <div class="dactions"><button type="submit" class="btn">Got it</button></div>
 </form></dialog>
 
+
+<!-- photo viewer -->
+<dialog id="photoDlg" class="phdlg"><form method="dialog">
+  <img id="phImg" alt="Team photo">
+  <div class="meta" id="phMeta"></div>
+  <div class="dactions"><button type="button" class="btn ghost" id="phDel" hidden>Delete</button><div class="spacer"></div>
+    <a class="btn ghost" id="phDown" target="_blank" rel="noopener">Download original</a><button type="submit" class="btn">Close</button></div>
+</form></dialog>
 
 <!-- dues payment -->
 <dialog id="payDlg"><form id="payForm">
@@ -652,8 +683,8 @@ body:not(.is-login) #view-chat .chat{flex:1 1 auto;max-height:calc(100dvh - var(
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=36"></script>
+<script src="config.js?v=38"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=36"></script>
+<script src="app.js?v=38"></script>
 </body>
 </html>
