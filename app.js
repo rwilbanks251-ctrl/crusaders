@@ -21,7 +21,7 @@
   }
   const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
-  const S = { session: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [],
+  const S = { session: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], fo: [],
               filter: "all", view: "schedule", attEvent: null, foEvent: null, loaded: false };
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -109,13 +109,13 @@
   // ---------- tabs ----------
   try { const v = localStorage.getItem("ac.view"); if (v) S.view = v; } catch (e) {}
   function showView(v) {
-    if (!["home","schedule","bulletin","chat","g15","attendance","roster","buzzer","dues"].includes(v)) v = "home";
+    if (!["home","schedule","bulletin","photos","g15","attendance","roster","buzzer","dues"].includes(v)) v = "home";
+    if ((v === "g15" || v === "attendance") && S.loaded && !isAdmin()) v = "home";   // coaches' tabs (Rob, Mike, Phil)
     S.view = v;
     document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
-    for (const s of ["home","schedule","bulletin","chat","g15","attendance","roster","buzzer","dues"]) $("#view-" + s).hidden = s !== v;
+    for (const s of ["home","schedule","bulletin","photos","g15","attendance","roster","buzzer","dues"]) $("#view-" + s).hidden = s !== v;
     document.body.classList.toggle("buzz", v === "buzzer");
     document.body.classList.toggle("v-home", v === "home");
-    if (v === "chat") setTimeout(() => chatScroll(true), 0);
     // the buzzer page loads inside the site the first time its tab is opened, already unlocked
     try { localStorage.setItem("ac.view", v); } catch (e) {}
   }
@@ -252,7 +252,7 @@
     else if (t === "rsvps") { const { data } = await sb.from("rsvps").select("*"); S.rsvps = data || []; }
     else if (t === "attendance") { const { data } = await sb.from("attendance").select("*"); S.att = data || []; }
     else if (t === "posts") { const { data } = await sb.from("posts").select("*").order("created_at", { ascending: false }).limit(100); S.posts = data || []; signPostFiles(); }
-    else if (t === "messages") { const { data } = await sb.from("messages").select("*").order("created_at", { ascending: false }).limit(300); S.msgs = (data || []).reverse(); }
+    else if (t === "photos") { const { data } = await sb.from("photos").select("*").order("created_at", { ascending: false }).limit(500); S.photos = data || []; signPhotos(); }
     else if (t === "first_outs") { const { data } = await sb.from("first_outs").select("*"); S.fo = data || []; }
   }
   let channel = null, reloadTimers = {};
@@ -262,7 +262,7 @@
     channel.on("postgres_changes", { event: "*", schema: "public", table: "dues_payments" }, () => {
       clearTimeout(reloadTimers.dues); reloadTimers.dues = setTimeout(refreshDues, 300);
     });
-    for (const t of ["players","events","rsvps","attendance","posts","messages","first_outs"]) {
+    for (const t of ["players","events","rsvps","attendance","posts","photos","first_outs"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => {
         clearTimeout(reloadTimers[t]);
         reloadTimers[t] = setTimeout(async () => { await loadTable(t); if (t === "players") await loadTable("player_private"); render(); }, 250);
@@ -278,15 +278,16 @@
     try {
       await loadTable("players");
       if (!S.me) { notice("Your login isn't linked to a roster spot. Ask an admin.", "warn"); }
-      await Promise.all(["player_private","events","rsvps","attendance","posts","messages","first_outs"].map(loadTable));
+      await Promise.all(["player_private","events","rsvps","attendance","posts","photos","first_outs"].map(loadTable));
       await loadDues(); loadConfig();
       S.loaded = true; render(); liveUpdates(); loadTimer();
     } catch (e) { notice("The team data couldn't load. Check your connection and refresh.", "warn"); }
   }
   function stopApp() {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], msgs: [], fo: [], foEvent: null, loaded: false });
+    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], fo: [], foEvent: null, loaded: false });
     $("#app").hidden = true; $("#who").hidden = true; $("#loginForm").hidden = false; notice("");
+    clearInterval(bgTimer); bgTimer = null; bgList = []; $("#bgPhotos").hidden = true; document.body.classList.remove("has-bg");
     document.body.classList.add("is-login");
   }
   sb.auth.onAuthStateChange((evt, session) => {
@@ -296,7 +297,7 @@
   });
   // refresh when the phone wakes the tab back up
   document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState === "visible" && S.loaded) { await Promise.all(["players","events","rsvps","attendance","posts","messages","first_outs"].map(loadTable)); await loadTable("player_private"); render(); }
+    if (document.visibilityState === "visible" && S.loaded) { await Promise.all(["players","events","rsvps","attendance","posts","photos","first_outs"].map(loadTable)); await loadTable("player_private"); render(); }
   });
 
   // ---------- render ----------
@@ -305,7 +306,10 @@
     $("#whoName").textContent = S.me ? S.me.name : "Signed in";
     $("#whoRole").textContent = isAdmin() ? "Admin" : (S.me ? "Player" : "");
     $("#addEvent").hidden = !isAdmin(); $("#addPlayer").hidden = !isAdmin();
-    renderHome(); renderSchedule(); renderPosts(); renderChat(); renderG15(); renderAttendance(); renderRoster(); renderDues();
+    document.querySelectorAll("nav [data-admin]").forEach(b => b.hidden = !isAdmin());
+    document.querySelectorAll("nav").forEach(n => n.dataset.cols = n.querySelectorAll("button:not([hidden])").length > 6 ? "4" : "3");
+    if ((S.view === "g15" || S.view === "attendance") && !isAdmin()) showView("home");
+    renderHome(); renderSchedule(); renderPosts(); renderPhotos(); startBg(); renderG15(); renderAttendance(); renderRoster(); renderDues();
   }
 
   // ---------- weather (Open-Meteo: free, no key) ----------
@@ -818,50 +822,111 @@
   $("#postFile").addEventListener("change", () => { const f = $("#postFile").files[0]; $("#postFileName").textContent = f ? f.name : ""; $("#postFileClear").hidden = !f; });
   $("#postFileClear").addEventListener("click", clearPostFile);
 
-  // ---------- chat ----------
-  function chatScroll(force) {
-    const box = $("#chatList"); if (!box) return;
-    if (force || box.scrollHeight - box.scrollTop - box.clientHeight < 120) box.scrollTop = box.scrollHeight;
+
+  // ---------- photos: team archive (originals kept) + rotating background ----------
+  // Bucket 'photos' is private: logged-in teammates only. Each upload stores the ORIGINAL plus a
+  // ~1600px web copy (viewer + background) and a ~480px thumbnail, all made on the phone.
+  const PSIGNED = {};
+  const psigned = (p) => p && PSIGNED[p] ? PSIGNED[p].url : null;
+  async function signPhotos() {
+    const now = Date.now(), want = [];
+    S.photos.forEach(p => [p.thumb_path, p.web_path].forEach(x => { if (x && !(PSIGNED[x] && PSIGNED[x].exp > now + 60000)) want.push(x); }));
+    for (let k = 0; k < want.length; k += 100) {
+      const { data } = await sb.storage.from("photos").createSignedUrls(want.slice(k, k + 100), 6 * 3600);
+      (data || []).forEach(d => { if (d.signedUrl) PSIGNED[d.path] = { url: d.signedUrl, exp: now + 6 * 3600 * 1000 }; });
+    }
+    if (S.loaded) { renderPhotos(); startBg(); }
   }
-  function renderChat() {
-    const box = $("#chatList"), nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120 || !box.childElementCount;
-    if (!S.msgs.length) { box.replaceChildren(el("div", { class: "empty" }, el("b", { text: "No messages yet" }), "Say something to the team.")); return; }
-    let lastDay = "";
-    const kids = [];
-    S.msgs.forEach(m => {
-      const d = new Date(m.created_at), day = ymd(d);
-      if (day !== lastDay) { lastDay = day; kids.push(el("div", { class: "chatday", text: day === ymd(new Date()) ? "Today" : WD[d.getDay()] + " " + MONTHS[d.getMonth()] + " " + d.getDate() })); }
-      const mine = S.me && m.player_id === S.me.id;
-      const hh = d.getHours(), tm = ((hh % 12) || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hh < 12 ? " am" : " pm");
-      kids.push(el("div", { class: "msg" + (mine ? " mine" : "") },
-        mine ? null : el("div", { class: "who2", text: nameOf(m.player_id) }),
-        el("div", { class: "bub", text: m.text }),
-        el("div", { class: "tm2" }, tm, (mine || isAdmin()) ? el("button", { type: "button", onclick: async () => {
-          if (!confirm("Delete this message?")) return;
-          const { error } = await sb.from("messages").delete().eq("id", m.id);
-          if (error) notice("That message didn't delete. Try again.", "warn"); else { S.msgs = S.msgs.filter(x => x.id !== m.id); renderChat(); }
-        } }, "delete") : null)));
-    });
-    box.replaceChildren(...kids);
-    if (nearBottom) chatScroll(true);
+  function renderPhotos() {
+    const box = $("#photoGrid"); if (!box) return;
+    $("#photoCount").textContent = S.photos.length ? S.photos.length + " photo" + (S.photos.length === 1 ? "" : "s") : "";
+    if (!S.photos.length) { box.replaceChildren(el("div", { class: "empty" }, el("b", { text: "No photos yet" }), "Add the first ones. They also rotate behind the app.")); return; }
+    box.replaceChildren(...S.photos.map(p => el("button", { class: "ph", type: "button", "aria-label": "Photo from " + nameOf(p.player_id), onclick: () => openPhoto(p) },
+      psigned(p.thumb_path) ? el("img", { src: psigned(p.thumb_path), alt: "", loading: "lazy" }) : null)));
   }
-  async function sendChat() {
-    const ta = $("#chatText"), text = ta.value.trim();
-    if (!text) return;
-    if (!S.me) { $("#chatErr").textContent = "Your login isn't linked to a roster spot yet."; return; }
-    $("#chatBtn").disabled = true; $("#chatErr").textContent = "";
-    const { data, error } = await sb.from("messages").insert({ player_id: S.me.id, text }).select().single();
-    $("#chatBtn").disabled = false;
-    if (error) { $("#chatErr").textContent = "That didn't send. Try again."; return; }
-    ta.value = ""; ta.style.height = "";
-    if (data && !S.msgs.some(x => x.id === data.id)) S.msgs.push(data);
-    renderChat(); chatScroll(true); ta.focus();
+  let viewing = null;
+  async function openPhoto(p) {
+    viewing = p;
+    $("#phImg").src = psigned(p.web_path) || psigned(p.thumb_path) || "";
+    const when = new Date(p.taken_at || p.created_at);
+    $("#phMeta").textContent = nameOf(p.player_id) + " · " + MONTHS[when.getMonth()] + " " + when.getDate() + ", " + when.getFullYear();
+    $("#phDel").hidden = !(isAdmin() || (S.me && p.player_id === S.me.id));
+    $("#phDown").removeAttribute("href");
+    $("#photoDlg").showModal();
+    const { data } = await sb.storage.from("photos").createSignedUrl(p.orig_path, 3600, { download: p.file_name || true });
+    if (data && viewing === p) $("#phDown").href = data.signedUrl;
   }
-  $("#chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendChat(); });
-  $("#chatText").addEventListener("keydown", (e) => {        // Enter sends on a keyboard; phones keep Enter as a new line
-    if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer:coarse)").matches) { e.preventDefault(); sendChat(); }
+  $("#phDel").addEventListener("click", async () => {
+    const p = viewing; if (!p || !confirm("Delete this photo for everyone?")) return;
+    const { error } = await sb.from("photos").delete().eq("id", p.id);
+    if (error) { notice("Couldn't delete that photo.", "warn"); return; }
+    await sb.storage.from("photos").remove([p.orig_path, p.web_path, p.thumb_path]);
+    $("#photoDlg").close(); S.photos = S.photos.filter(x => x.id !== p.id); renderPhotos();
   });
-  $("#chatText").addEventListener("input", (e) => { const t = e.target; t.style.height = ""; t.style.height = Math.min(t.scrollHeight, 140) + "px"; });
+  async function decodeImage(file) {
+    try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) {}
+    return await new Promise((ok, bad) => { const u = URL.createObjectURL(file), im = new Image();
+      im.onload = () => { ok(im); setTimeout(() => URL.revokeObjectURL(u), 1000); }; im.onerror = () => { URL.revokeObjectURL(u); bad(new Error("decode")); }; im.src = u; });
+  }
+  function shrink(img, max, q) {
+    const w = img.width, h = img.height, k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return new Promise(ok => c.toBlob(b => ok(b), "image/jpeg", q));
+  }
+  $("#photoFiles").addEventListener("change", async (ev) => {
+    const files = [...ev.target.files]; ev.target.value = "";
+    if (!files.length || !S.me) return;
+    const msg = $("#photoMsg"), btn = $("#photoAddBtn"); btn.classList.add("busy");
+    let done = 0, failed = [];
+    for (const f of files) {
+      msg.textContent = "Uploading " + (done + failed.length + 1) + " of " + files.length + "…";
+      try {
+        if (f.size > 50 * 1024 * 1024) throw new Error("too big");
+        const img = await decodeImage(f);
+        const [web, thumb] = [await shrink(img, 1600, 0.85), await shrink(img, 480, 0.8)];
+        const id = crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+        const safe = (f.name || "photo.jpg").replace(/[^A-Za-z0-9._-]+/g, "_").slice(-80);
+        const paths = { orig: id + "/orig-" + safe, web: id + "/web.jpg", thumb: id + "/thumb.jpg" };
+        const st = sb.storage.from("photos");
+        for (const [path, blob, type] of [[paths.orig, f, f.type || "image/jpeg"], [paths.web, web, "image/jpeg"], [paths.thumb, thumb, "image/jpeg"]]) {
+          const { error } = await st.upload(path, blob, { contentType: type }); if (error) throw error;
+        }
+        const { error } = await sb.from("photos").insert({ player_id: S.me.id, orig_path: paths.orig, web_path: paths.web, thumb_path: paths.thumb,
+          file_name: f.name || null, width: img.width, height: img.height, taken_at: f.lastModified ? new Date(f.lastModified).toISOString() : null });
+        if (error) throw error;
+        done++;
+      } catch (e) { failed.push(f.name || "a photo"); }
+    }
+    btn.classList.remove("busy");
+    msg.textContent = (done ? done + " added." : "") + (failed.length ? " Couldn't add " + failed.length + " (" + failed.slice(0, 3).join(", ") + "). Photos must be JPEG/PNG under 50 MB." : "");
+    await loadTable("photos"); render();
+  });
+
+  // background: the team's photos slowly drift and cross-fade behind every page
+  let bgTimer = null, bgList = [], bgIdx = 0, bgFront = 0;
+  function startBg() {
+    const urls = S.photos.map(p => psigned(p.web_path)).filter(Boolean);
+    const layer = $("#bgPhotos");
+    if (!urls.length) { layer.hidden = true; document.body.classList.remove("has-bg"); clearInterval(bgTimer); bgTimer = null; return; }
+    const changed = urls.length !== bgList.length;
+    bgList = urls; layer.hidden = false; document.body.classList.add("has-bg");
+    if (bgTimer && !changed) return;
+    clearInterval(bgTimer);
+    for (let k = bgList.length - 1; k > 0; k--) { const r = Math.floor(Math.random() * (k + 1)); [bgList[k], bgList[r]] = [bgList[r], bgList[k]]; }
+    bgIdx = 0; nextBg();
+    if (bgList.length > 1) bgTimer = setInterval(nextBg, 9000);
+  }
+  function nextBg() {
+    const slots = document.querySelectorAll("#bgPhotos .bgimg"), url = bgList[bgIdx++ % bgList.length];
+    const back = slots[1 - bgFront], img = new Image();
+    img.onload = () => {
+      back.style.backgroundImage = 'url("' + url + '")';
+      back.classList.remove("drift"); void back.offsetWidth; back.classList.add("drift");
+      back.classList.add("on"); slots[bgFront].classList.remove("on"); bgFront = 1 - bgFront;
+    };
+    img.src = url;
+  }
 
   // ---------- G15: first player out in each of a tournament day's 5 games ----------
   const tourneys = () => S.events.filter(e => e.type === "tournament");
@@ -1048,8 +1113,8 @@
         el("div", { class: "pp", text: sub }),
         phone ? el("div", { class: "pp", text: "Cell " + phone }) : null,
         missing.length ? el("div", { class: "warnline", text: "Missing: " + missing.join(", ") }) : null,
-        el("div", { class: "attpct" + (pct == null ? "" : pct >= 80 ? " good" : pct >= 60 ? " mid" : " low") },
-          el("b", { text: pct == null ? "–" : pct + "%" }), el("span", { text: pct == null ? " attendance · none taken yet" : " attendance · " + marks.length + " event" + (marks.length === 1 ? "" : "s") })),
+        admin ? el("div", { class: "attpct" + (pct == null ? "" : pct >= 80 ? " good" : pct >= 60 ? " mid" : " low") },
+          el("b", { text: pct == null ? "–" : pct + "%" }), el("span", { text: pct == null ? " attendance · none taken yet" : " attendance · " + marks.length + " event" + (marks.length === 1 ? "" : "s") })) : null,
         (p.pb_class || link) ? el("div", { class: "pb" }, el("div", { class: "stat" }, el("small", { text: "PBL class" }), el("b", { text: p.pb_class || "–" })),
           link ? el("a", { class: "pbbtn", href: link, target: "_blank", rel: "noopener noreferrer" }, "PBLeagues ↗") : null) : null,
         admin ? el("div", { class: "pa" },
