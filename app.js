@@ -437,9 +437,8 @@
           el("div", { class: "tiles" }, wxTile,
             e.type === "practice" ? el("div", { class: "tile paint" }, el("small", { text: "Paint to buy" }),
               el("b", { text: e.paint_cases != null ? e.paint_cases + (e.paint_cases === 1 ? " case" : " cases") : "–" }),
-              el("span", { text: e.paint_cases != null ? "Set by the admins" : "Not set yet" })) : null),
-          el("div", { class: "maps" }, mapRow("Field", e.location), mapRow("Stay", e.lodging, e.lodging_url)),
-          e.notes ? el("div", { class: "notes", text: e.notes }) : null)));
+              ) : null),
+          el("div", { class: "maps" }, mapRow("Field", e.location, null, true), mapRow("Stay", e.lodging, e.lodging_url, true)))));   // Home: buttons only, no address/notes (Rob)
     });
     const latest = [...S.posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 2);   // newest 2 (Rob)
     const dc = duesCard(); if (dc) box.append(el("h2", { text: "Pay dues" }), dc);
@@ -447,7 +446,7 @@
     if (!latest.length) box.append(el("div", { class: "empty" }, el("b", { text: "Nothing posted yet" }), el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Write the first post")));
     latest.forEach((p, k) => box.append(el("article", { class: "post" + (p.pinned ? " pinned" : "") },
       el("div", { class: "phead" }, el("div", { class: "nm", text: nameOf(p.player_id) }), el("div", { class: "tm", text: ago(p.created_at) })),
-      p.text && p.text.trim() ? el("div", { class: "ptext", text: p.text }) : null,
+      p.text && p.text.trim() && !p.file_path ? el("div", { class: "ptext", text: p.text }) : null,
       fileCard(p, true),
       k === latest.length - 1 ? el("div", { class: "eactions" }, el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Open the bulletin")) : null)));
   }
@@ -472,10 +471,10 @@
     if (/Android/.test(ua)) return "geo:0,0?q=" + q;
     return "https://www.google.com/maps/dir/?api=1&destination=" + q;
   }
-  function mapRow(kind, addr, link) {
+  function mapRow(kind, addr, link, bare) {
     if (!addr && !link) return null;
     const ext = (href, txt) => el("a", { class: "mapbtn", href, target: "_blank", rel: "noopener noreferrer" }, txt);
-    return el("div", { class: "maprow" }, el("span", { class: "maplabel", text: kind }), addr ? el("span", { class: "meta", text: addr }) : null,
+    return el("div", { class: "maprow" }, el("span", { class: "maplabel", text: kind }), addr && !bare ? el("span", { class: "meta", text: addr }) : null,
       addr ? ext(directionsHref(addr), "Directions") : null,
       link && /^https:\/\//i.test(link) ? ext(link, "Booking ↗") : null);
   }
@@ -607,7 +606,7 @@
   function duesCard() {
     if (!S.cfg.paypal_url) return null;
     return el("article", { class: "dues" },
-      el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }), el("span", { text: S.cfg.dues_text || "" }),
+      el("div", { class: "duesinfo" }, el("b", { text: "Team dues" }),
         myDuesLine() ? el("span", { class: "mine", text: myDuesLine() }) : null),
       el("div", { class: "duesbtns" },
         el("a", { class: "btn", href: payLink(), target: "_blank", rel: "noopener" }, "Pay with PayPal"),
