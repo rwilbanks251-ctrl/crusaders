@@ -425,6 +425,17 @@ body.has-bg:not(.is-login){background:transparent}
 html:has(body.has-bg){background:var(--bg)}
 body.has-bg main,body.has-bg .site-foot{position:relative;z-index:1}
 body.is-login #bgPhotos{display:none}
+
+/* whole footer pinned (Rob 12/18): slim account strip + tabs, no wordmark once logged in, nothing floats */
+body:not(.is-login){padding-bottom:var(--navh)}
+body:not(.is-login) .site-foot{position:fixed;left:0;right:0;bottom:0;z-index:40;margin:0;gap:0;background:#000;
+  padding:0 0 env(safe-area-inset-bottom,0px);border-top:1px solid #2a2a2a;
+  display:grid;grid-template-columns:1fr auto auto;align-items:center}
+body:not(.is-login) .site-foot .wordmark{display:none}
+body:not(.is-login) .site-foot .footnav{position:static;grid-column:1/-1;order:2;margin:0 auto;padding:0;border:0;max-width:1080px;width:100%}
+body:not(.is-login) .site-foot .who:not([hidden]){display:flex;order:1;grid-column:2;margin:5px 4px 0;padding:3px 10px;font-size:12px;gap:6px}
+body:not(.is-login) .site-foot .who .role{font-size:9.5px}
+body:not(.is-login) .site-foot #installBtn:not([hidden]){display:inline-flex;order:1;grid-column:3;margin:5px 10px 0 4px;padding:3px 10px;font-size:11px;min-height:0}
 </style>
 </head>
 <body class="is-login">
@@ -683,8 +694,8 @@ body.is-login #bgPhotos{display:none}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=38"></script>
+<script src="config.js?v=39"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>
