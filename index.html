@@ -439,6 +439,14 @@ body:not(.is-login) .site-foot #installBtn:not([hidden]){display:inline-flex;ord
 
 /* no drifting CRUSADERS behind the login card (Rob 12/18) */
 body.is-login .bglogo{display:none}
+
+/* sponsor inbox + public-photo mark */
+.post.inq{border-left:3px solid var(--accent)}
+body.v-home .post.inq .eactions{display:flex;flex-wrap:wrap;gap:4px 14px}
+.inqmsg{white-space:pre-wrap;font-size:14px;margin:4px 0 2px}
+.ph{position:relative}
+.phpub{position:absolute;left:5px;bottom:5px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/1 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;padding:4px 6px;border-radius:4px}
+.phdlg .dactions{flex-wrap:wrap}
 </style>
 </head>
 <body class="is-login">
@@ -588,7 +596,7 @@ body.is-login .bglogo{display:none}
 <dialog id="photoDlg" class="phdlg"><form method="dialog">
   <img id="phImg" alt="Team photo">
   <div class="meta" id="phMeta"></div>
-  <div class="dactions"><button type="button" class="btn ghost" id="phDel" hidden>Delete</button><div class="spacer"></div>
+  <div class="dactions"><button type="button" class="btn ghost" id="phDel" hidden>Delete</button><button type="button" class="btn ghost" id="phSite" hidden>Show on sponsor site</button><div class="spacer"></div>
     <a class="btn ghost" id="phDown" target="_blank" rel="noopener">Download original</a><button type="submit" class="btn">Close</button></div>
 </form></dialog>
 
@@ -697,8 +705,8 @@ body.is-login .bglogo{display:none}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=41"></script>
+<script src="config.js?v=43"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=41"></script>
+<script src="app.js?v=43"></script>
 </body>
 </html>
