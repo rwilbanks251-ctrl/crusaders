@@ -88,6 +88,9 @@
     $("#liBtn").disabled = false;
     if (error) $("#liErr").textContent = /invalid/i.test(error.message) ? "That username and password don't match." : error.message;
   });
+  // keep page content clear of the pinned footer, whatever its height (1 or 2 tab rows, account strip, iPhone bar)
+  const footSize = () => { const f = $("#siteFoot"); if (f) document.documentElement.style.setProperty("--navh", f.offsetHeight + "px"); };
+  if (window.ResizeObserver) new ResizeObserver(footSize).observe($("#siteFoot")); addEventListener("resize", footSize); footSize();
   $("#who").addEventListener("click", () => {
     $("#meWho").textContent = S.me ? S.me.name + " · username " + (S.me.username || "") : "";
     $("#meNew").value = ""; $("#meNew2").value = ""; $("#meErr").textContent = ""; $("#meDlg").showModal();
