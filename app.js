@@ -21,7 +21,7 @@
   }
   const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true } });
 
-  const S = { session: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], fo: [],
+  const S = { session: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], inq: [], fo: [],
               filter: "all", view: "schedule", attEvent: null, foEvent: null, loaded: false };
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const WD = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -255,6 +255,7 @@
     else if (t === "rsvps") { const { data } = await sb.from("rsvps").select("*"); S.rsvps = data || []; }
     else if (t === "attendance") { const { data } = await sb.from("attendance").select("*"); S.att = data || []; }
     else if (t === "posts") { const { data } = await sb.from("posts").select("*").order("created_at", { ascending: false }).limit(100); S.posts = data || []; signPostFiles(); }
+    else if (t === "sponsor_inquiries") { const { data } = await sb.from("sponsor_inquiries").select("*").order("created_at", { ascending: false }).limit(200); S.inq = data || []; }
     else if (t === "photos") { const { data } = await sb.from("photos").select("*").order("created_at", { ascending: false }).limit(500); S.photos = data || []; signPhotos(); }
     else if (t === "first_outs") { const { data } = await sb.from("first_outs").select("*"); S.fo = data || []; }
   }
@@ -265,7 +266,7 @@
     channel.on("postgres_changes", { event: "*", schema: "public", table: "dues_payments" }, () => {
       clearTimeout(reloadTimers.dues); reloadTimers.dues = setTimeout(refreshDues, 300);
     });
-    for (const t of ["players","events","rsvps","attendance","posts","photos","first_outs"]) {
+    for (const t of ["players","events","rsvps","attendance","posts","photos","first_outs","sponsor_inquiries"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => {
         clearTimeout(reloadTimers[t]);
         reloadTimers[t] = setTimeout(async () => { await loadTable(t); if (t === "players") await loadTable("player_private"); render(); }, 250);
@@ -281,14 +282,14 @@
     try {
       await loadTable("players");
       if (!S.me) { notice("Your login isn't linked to a roster spot. Ask an admin.", "warn"); }
-      await Promise.all(["player_private","events","rsvps","attendance","posts","photos","first_outs"].map(loadTable));
+      await Promise.all(["player_private","events","rsvps","attendance","posts","photos","first_outs","sponsor_inquiries"].map(loadTable));
       await loadDues(); loadConfig();
       S.loaded = true; render(); liveUpdates(); loadTimer();
     } catch (e) { notice("The team data couldn't load. Check your connection and refresh.", "warn"); }
   }
   function stopApp() {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], fo: [], foEvent: null, loaded: false });
+    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], inq: [], fo: [], foEvent: null, loaded: false });
     $("#app").hidden = true; $("#who").hidden = true; $("#loginForm").hidden = false; notice("");
     clearInterval(bgTimer); bgTimer = null; bgList = []; $("#bgPhotos").hidden = true; document.body.classList.remove("has-bg");
     document.body.classList.add("is-login");
@@ -441,6 +442,20 @@
           el("div", { class: "maps" }, mapRow("Field", e.location, null, true), mapRow("Stay", e.lodging, e.lodging_url, true)))));   // Home: buttons only, no address/notes (Rob)
     });
     const latest = [...S.posts].sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 2);   // newest 2 (Rob)
+    // sponsor messages from the public site (crusaders-paintball): Rob only, shown while any are new
+    const newInq = isTreasurer() ? S.inq.filter(m => !m.handled) : [];
+    if (newInq.length) {
+      box.prepend(el("h2", { text: "Sponsor messages (" + newInq.length + " new)" }), ...newInq.map(m => el("article", { class: "post inq" },
+        el("div", { class: "phead" }, el("div", { class: "nm", text: m.name + (m.company ? " · " + m.company : "") }), el("div", { class: "tm", text: ago(m.created_at) })),
+        el("div", { class: "inqmsg", text: m.message }),
+        el("div", { class: "eactions" },
+          el("a", { class: "linkbtn", href: "mailto:" + m.email + "?subject=" + encodeURIComponent("Crusaders sponsorship") }, m.email),
+          m.phone ? el("a", { class: "linkbtn", href: "tel:" + m.phone.replace(/[^\d+]/g, "") }, m.phone) : null,
+          el("button", { class: "linkbtn", type: "button", onclick: async () => {
+            const { error } = await sb.from("sponsor_inquiries").update({ handled: true }).eq("id", m.id);
+            if (error) notice("Couldn't update that message.", "warn"); else { m.handled = true; renderHome(); } } }, "Done"),
+          confirmBtn("Delete", "Delete this message?", async () => { const { error } = await sb.from("sponsor_inquiries").delete().eq("id", m.id); if (error) throw error; S.inq = S.inq.filter(x => x.id !== m.id); renderHome(); })))));
+    }
     const dc = duesCard(); if (dc) box.append(el("h2", { text: "Pay dues" }), dc);
     box.append(el("h2", { text: "Latest on the bulletin" }));
     if (!latest.length) box.append(el("div", { class: "empty" }, el("b", { text: "Nothing posted yet" }), el("button", { class: "linkbtn", type: "button", onclick: () => showView("bulletin") }, "Write the first post")));
@@ -844,7 +859,8 @@
     $("#photoCount").textContent = S.photos.length ? S.photos.length + " photo" + (S.photos.length === 1 ? "" : "s") : "";
     if (!S.photos.length) { box.replaceChildren(el("div", { class: "empty" }, el("b", { text: "No photos yet" }), "Add the first ones. They also rotate behind the app.")); return; }
     box.replaceChildren(...S.photos.map(p => el("button", { class: "ph", type: "button", "aria-label": "Photo from " + nameOf(p.player_id), onclick: () => openPhoto(p) },
-      psigned(p.thumb_path) ? el("img", { src: psigned(p.thumb_path), alt: "", loading: "lazy" }) : null)));
+      psigned(p.thumb_path) ? el("img", { src: psigned(p.thumb_path), alt: "", loading: "lazy" }) : null,
+      p.on_site && isAdmin() ? el("span", { class: "phpub", text: "On site" }) : null)));
   }
   let viewing = null;
   async function openPhoto(p) {
@@ -853,16 +869,40 @@
     const when = new Date(p.taken_at || p.created_at);
     $("#phMeta").textContent = nameOf(p.player_id) + " · " + MONTHS[when.getMonth()] + " " + when.getDate() + ", " + when.getFullYear();
     $("#phDel").hidden = !(isAdmin() || (S.me && p.player_id === S.me.id));
+    $("#phSite").hidden = !isAdmin(); $("#phSite").textContent = p.on_site ? "Remove from sponsor site" : "Show on sponsor site";
     $("#phDown").removeAttribute("href");
     $("#photoDlg").showModal();
     const { data } = await sb.storage.from("photos").createSignedUrl(p.orig_path, 3600, { download: p.file_name || true });
     if (data && viewing === p) $("#phDown").href = data.signedUrl;
   }
+
+  // public sponsor site gets a COPY of the web-size photo in the public 'site-photos' bucket, only while on_site is true
+  $("#phSite").addEventListener("click", async () => {
+    const p = viewing; if (!p || !isAdmin()) return;
+    const btn = $("#phSite"); btn.disabled = true;
+    try {
+      if (!p.on_site) {
+        const url = psigned(p.web_path); if (!url) throw new Error("not signed");
+        const blob = await (await fetch(url)).blob();
+        const { error: e1 } = await sb.storage.from("site-photos").upload(p.id + ".jpg", blob, { contentType: "image/jpeg", upsert: true }); if (e1) throw e1;
+        const { error: e2 } = await sb.from("photos").update({ on_site: true }).eq("id", p.id); if (e2) throw e2;
+        p.on_site = true; notice("Photo is on the sponsor site.");
+      } else {
+        const { error: e2 } = await sb.from("photos").update({ on_site: false }).eq("id", p.id); if (e2) throw e2;
+        await sb.storage.from("site-photos").remove([p.id + ".jpg"]);
+        p.on_site = false; notice("Photo removed from the sponsor site.");
+      }
+      btn.textContent = p.on_site ? "Remove from sponsor site" : "Show on sponsor site";
+      renderPhotos();
+    } catch (e) { notice("Couldn't change that. Try again.", "warn"); }
+    btn.disabled = false;
+  });
   $("#phDel").addEventListener("click", async () => {
     const p = viewing; if (!p || !confirm("Delete this photo for everyone?")) return;
     const { error } = await sb.from("photos").delete().eq("id", p.id);
     if (error) { notice("Couldn't delete that photo.", "warn"); return; }
     await sb.storage.from("photos").remove([p.orig_path, p.web_path, p.thumb_path]);
+    if (p.on_site) await sb.storage.from("site-photos").remove([p.id + ".jpg"]);
     $("#photoDlg").close(); S.photos = S.photos.filter(x => x.id !== p.id); renderPhotos();
   });
   async function decodeImage(file) {
