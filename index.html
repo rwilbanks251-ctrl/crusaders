@@ -436,6 +436,9 @@ body:not(.is-login) .site-foot .footnav{position:static;grid-column:1/-1;order:2
 body:not(.is-login) .site-foot .who:not([hidden]){display:flex;order:1;grid-column:2;margin:5px 4px 0;padding:3px 10px;font-size:12px;gap:6px}
 body:not(.is-login) .site-foot .who .role{font-size:9.5px}
 body:not(.is-login) .site-foot #installBtn:not([hidden]){display:inline-flex;order:1;grid-column:3;margin:5px 10px 0 4px;padding:3px 10px;font-size:11px;min-height:0}
+
+/* no drifting CRUSADERS behind the login card (Rob 12/18) */
+body.is-login .bglogo{display:none}
 </style>
 </head>
 <body class="is-login">
@@ -694,8 +697,8 @@ body:not(.is-login) .site-foot #installBtn:not([hidden]){display:inline-flex;ord
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=39"></script>
+<script src="config.js?v=40"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=39"></script>
+<script src="app.js?v=40"></script>
 </body>
 </html>
