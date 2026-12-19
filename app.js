@@ -886,11 +886,11 @@
         const blob = await (await fetch(url)).blob();
         const { error: e1 } = await sb.storage.from("site-photos").upload(p.id + ".jpg", blob, { contentType: "image/jpeg", upsert: true }); if (e1) throw e1;
         const { error: e2 } = await sb.from("photos").update({ on_site: true }).eq("id", p.id); if (e2) throw e2;
-        p.on_site = true; notice("Photo is on the sponsor site.");
+        p.on_site = true; notice("Photo is on the sponsor site."); setTimeout(() => { if ($("#notice").textContent === "Photo is on the sponsor site.") notice(""); }, 3000);
       } else {
         const { error: e2 } = await sb.from("photos").update({ on_site: false }).eq("id", p.id); if (e2) throw e2;
         await sb.storage.from("site-photos").remove([p.id + ".jpg"]);
-        p.on_site = false; notice("Photo removed from the sponsor site.");
+        p.on_site = false; notice("Photo removed from the sponsor site."); setTimeout(() => { if ($("#notice").textContent === "Photo removed from the sponsor site.") notice(""); }, 3000);
       }
       btn.textContent = p.on_site ? "Remove from sponsor site" : "Show on sponsor site";
       renderPhotos();
