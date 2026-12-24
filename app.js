@@ -109,14 +109,18 @@
     setTimeout(() => { if ($("#notice").textContent === "Password changed.") notice(""); }, 4000);
   });
 
+  // Layout tab state (up here because showView runs at load)
+  const LY = { id: null, mode: "study", found: {}, miss: 0, missed: {}, start: 0, call: null, tick: null, drawn: null, slots: [], saving: false };
+
   // ---------- tabs ----------
   try { const v = localStorage.getItem("ac.view"); if (v) S.view = v; } catch (e) {}
   function showView(v) {
-    if (!["home","schedule","bulletin","photos","g15","attendance","roster","buzzer","dues"].includes(v)) v = "home";
+    if (!["home","schedule","bulletin","photos","layout","g15","attendance","roster","buzzer","dues"].includes(v)) v = "home";
     if ((v === "g15" || v === "attendance") && S.loaded && !isAdmin()) v = "home";   // coaches' tabs (Rob, Mike, Phil)
     S.view = v;
     document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
-    for (const s of ["home","schedule","bulletin","photos","g15","attendance","roster","buzzer","dues"]) $("#view-" + s).hidden = s !== v;
+    for (const s of ["home","schedule","bulletin","photos","layout","g15","attendance","roster","buzzer","dues"]) $("#view-" + s).hidden = s !== v;
+    if (v !== "layout" && LY.mode === "blitz") setLayoutMode("study");   // leaving the tab ends a timed run
     document.body.classList.toggle("buzz", v === "buzzer");
     document.body.classList.toggle("v-home", v === "home");
     // the buzzer page loads inside the site the first time its tab is opened, already unlocked
@@ -258,6 +262,8 @@
     else if (t === "sponsor_inquiries") { const { data } = await sb.from("sponsor_inquiries").select("*").order("created_at", { ascending: false }).limit(200); S.inq = data || []; }
     else if (t === "photos") { const { data } = await sb.from("photos").select("*").order("created_at", { ascending: false }).limit(500); S.photos = data || []; signPhotos(); }
     else if (t === "first_outs") { const { data } = await sb.from("first_outs").select("*"); S.fo = data || []; }
+    else if (t === "layouts") { const { data } = await sb.from("layouts").select("*").eq("active", true).order("created_at", { ascending: false }); S.layouts = data || []; }
+    else if (t === "layout_runs") { const { data } = await sb.from("layout_runs").select("layout_id,player_id,secs").limit(5000); S.runs = data || []; }
   }
   let channel = null, reloadTimers = {};
   function liveUpdates() {
@@ -266,7 +272,7 @@
     channel.on("postgres_changes", { event: "*", schema: "public", table: "dues_payments" }, () => {
       clearTimeout(reloadTimers.dues); reloadTimers.dues = setTimeout(refreshDues, 300);
     });
-    for (const t of ["players","events","rsvps","attendance","posts","photos","first_outs","sponsor_inquiries"]) {
+    for (const t of ["players","events","rsvps","attendance","posts","photos","first_outs","sponsor_inquiries","layout_runs"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table: t }, () => {
         clearTimeout(reloadTimers[t]);
         reloadTimers[t] = setTimeout(async () => { await loadTable(t); if (t === "players") await loadTable("player_private"); render(); }, 250);
@@ -282,14 +288,15 @@
     try {
       await loadTable("players");
       if (!S.me) { notice("Your login isn't linked to a roster spot. Ask an admin.", "warn"); }
-      await Promise.all(["player_private","events","rsvps","attendance","posts","photos","first_outs","sponsor_inquiries"].map(loadTable));
+      await Promise.all(["player_private","events","rsvps","attendance","posts","photos","first_outs","sponsor_inquiries","layouts","layout_runs"].map(loadTable));
       await loadDues(); loadConfig();
       S.loaded = true; render(); liveUpdates(); loadTimer();
     } catch (e) { notice("The team data couldn't load. Check your connection and refresh.", "warn"); }
   }
   function stopApp() {
     if (channel) { sb.removeChannel(channel); channel = null; }
-    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], inq: [], fo: [], foEvent: null, loaded: false });
+    Object.assign(S, { cfg: {}, dues: [], collected: null, me: null, players: {}, phones: {}, events: [], rsvps: [], att: [], posts: [], photos: [], inq: [], fo: [], foEvent: null, layouts: [], runs: [], loaded: false });
+    setLayoutMode("study");
     $("#app").hidden = true; $("#who").hidden = true; $("#loginForm").hidden = false; notice("");
     clearInterval(bgTimer); bgTimer = null; bgList = []; $("#bgPhotos").hidden = true; document.body.classList.remove("has-bg");
     document.body.classList.add("is-login");
@@ -301,7 +308,7 @@
   });
   // refresh when the phone wakes the tab back up
   document.addEventListener("visibilitychange", async () => {
-    if (document.visibilityState === "visible" && S.loaded) { await Promise.all(["players","events","rsvps","attendance","posts","photos","first_outs"].map(loadTable)); await loadTable("player_private"); render(); }
+    if (document.visibilityState === "visible" && S.loaded) { await Promise.all(["players","events","rsvps","attendance","posts","photos","first_outs","layouts","layout_runs"].map(loadTable)); await loadTable("player_private"); render(); }
   });
 
   // ---------- render ----------
@@ -311,9 +318,9 @@
     $("#whoRole").textContent = isAdmin() ? "Admin" : (S.me ? "Player" : "");
     $("#addEvent").hidden = !isAdmin(); $("#addPlayer").hidden = !isAdmin();
     document.querySelectorAll("nav [data-admin]").forEach(b => b.hidden = !isAdmin());
-    document.querySelectorAll("nav").forEach(n => n.dataset.cols = n.querySelectorAll("button:not([hidden])").length > 6 ? "4" : "3");
+    document.querySelectorAll("nav").forEach(n => { const c = n.querySelectorAll("button:not([hidden])").length; n.dataset.cols = c > 8 ? "5" : c > 6 ? "4" : "3"; });
     if ((S.view === "g15" || S.view === "attendance") && !isAdmin()) showView("home");
-    renderHome(); renderSchedule(); renderPosts(); renderPhotos(); startBg(); renderG15(); renderAttendance(); renderRoster(); renderDues();
+    renderHome(); renderSchedule(); renderPosts(); renderPhotos(); startBg(); renderLayout(); renderG15(); renderAttendance(); renderRoster(); renderDues();
   }
 
   // ---------- weather (Open-Meteo: free, no key) ----------
@@ -969,6 +976,107 @@
     };
     img.src = url;
   }
+
+  // ---------- layout: learn the field, then call-and-tap against the clock ----------
+  const LNS = "http://www.w3.org/2000/svg";
+  function sv(tag, attrs) { const n = document.createElementNS(LNS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; }
+  const curLayout = () => (S.layouts || []).find(l => l.id === LY.id) || null;
+  const clock = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+  function renderLayout() {
+    const list = S.layouts || [];
+    if (!curLayout()) { LY.id = list.length ? list[0].id : null; if (LY.mode === "blitz") setLayoutMode("study"); }
+    const L = curLayout();
+    $("#lyBody").hidden = !L; $("#lyEmpty").hidden = !!L;
+    if (!L) return;
+    const pick = $("#lyPick"); pick.replaceChildren(...list.map(l => el("option", { value: l.id }, l.name))); pick.value = L.id;
+    pick.hidden = list.length < 2; $("#lyName").hidden = list.length > 1; $("#lyName").textContent = L.name;
+    $("#lyEx").hidden = !L.is_example;
+    if (LY.drawn !== L.id) drawLayout(L);
+    paintLayout(); renderLayoutBoard(L);
+  }
+  function drawLayout(L) {
+    const svg = $("#lyField"); svg.replaceChildren(); svg.setAttribute("viewBox", "0 0 " + L.width + " " + L.height);
+    svg.append(sv("image", { x: 0, y: 0, width: L.width, height: L.height, href: L.img }));
+    LY.slots = L.spots.map(t => {
+      const g = sv("g", { class: "lyslot" });
+      g.append(sv("rect", { x: t.lx - 5, y: t.ly - 6, width: t.lw + 10, height: t.lh + 12, rx: 4 }));
+      const x = sv("text", { x: t.lx + t.lw / 2, y: t.ly + t.lh / 2 + 1, "text-anchor": "middle", "dominant-baseline": "middle" });
+      x.textContent = t.n; g.append(x); svg.append(g); return g;
+    });
+    LY.drawn = L.id;
+  }
+  function paintLayout() {
+    const L = curLayout(); if (!L) return;
+    const blitz = LY.mode === "blitz", done = LY.mode === "done";
+    LY.slots.forEach((g, i) => g.classList.toggle("on", !blitz || !!LY.found[i]));
+    document.querySelectorAll("#lyModes button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.m === "study") === (LY.mode === "study"))));
+    $("#lyCall").hidden = !blitz; $("#lyDone").hidden = !done; $("#view-layout").classList.toggle("playing", blitz);
+    if (blitz) {
+      $("#lyCallName").textContent = LY.call || "";
+      $("#lyLeft").textContent = (L.spots.length - Object.keys(LY.found).length) + " left";
+      $("#lyMiss").textContent = LY.miss + (LY.miss === 1 ? " miss" : " misses");
+      $("#lyTime").textContent = clock((Date.now() - LY.start) / 1000);
+    }
+  }
+  function setLayoutMode(m) {
+    clearInterval(LY.tick); LY.tick = null;
+    Object.assign(LY, { mode: m, found: {}, miss: 0, missed: {}, call: null, start: 0 });
+    if (m === "blitz") { LY.start = Date.now(); nextCall(); LY.tick = setInterval(() => { $("#lyTime").textContent = clock((Date.now() - LY.start) / 1000); }, 250); }
+    paintLayout();
+    if (m === "blitz") window.scrollTo({ top: 0 });
+  }
+  function nextCall() {
+    const open = curLayout().spots.filter((t, i) => !LY.found[i]);
+    LY.call = open[Math.floor(Math.random() * open.length)].n;
+  }
+  function tapLayout(ev) {
+    if (LY.mode !== "blitz") return;
+    const L = curLayout(), svg = $("#lyField"), m = svg.getScreenCTM(); if (!m) return;
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+    let hit = -1, best = Infinity;                      // nearest bunker still open, with a little slack for thumbs
+    L.spots.forEach((t, i) => { const d = Math.hypot(t.hx - p.x, t.hy - p.y); if (!LY.found[i] && d <= t.r + 16 && d < best) { best = d; hit = i; } });
+    if (hit < 0) return;
+    if (L.spots[hit].n === LY.call) {
+      LY.found[hit] = true;
+      if (Object.keys(LY.found).length === L.spots.length) return finishLayout(L);
+      nextCall();
+    } else {
+      LY.miss++; LY.missed[LY.call] = (LY.missed[LY.call] || 0) + 1;
+      const c = $("#lyCall"); c.classList.remove("bad"); void c.offsetWidth; c.classList.add("bad");
+    }
+    paintLayout();
+  }
+  async function finishLayout(L) {
+    clearInterval(LY.tick); LY.tick = null;
+    const secs = Math.round((Date.now() - LY.start) / 100) / 10, clean = LY.miss === 0, fast = secs < L.limit_secs;
+    LY.mode = "done"; LY.call = null;
+    $("#lyDoneT").textContent = clean && fast ? "Clean run" : "Doesn't count";
+    $("#lyDoneN").textContent = clock(secs) + " · " + LY.miss + (LY.miss === 1 ? " miss" : " misses");
+    const w = Object.keys(LY.missed).sort((a, b) => LY.missed[b] - LY.missed[a]);
+    $("#lyDoneW").textContent = w.length ? "Work on: " + w.join(", ") : fast ? "" : "Over " + clock(L.limit_secs) + ".";
+    paintLayout();
+    if (!(clean && fast && S.me)) return;
+    const { error } = await sb.from("layout_runs").insert({ layout_id: L.id, player_id: S.me.id, secs });
+    if (error) { $("#lyDoneW").textContent = "This run didn't save. Check your connection."; return; }
+    await loadTable("layout_runs"); renderLayoutBoard(L);
+  }
+  function renderLayoutBoard(L) {
+    $("#lyGoal").textContent = L.goal + " clean runs under " + clock(L.limit_secs);
+    const rows = Object.values(S.players).map(p => {
+      const r = (S.runs || []).filter(x => x.layout_id === L.id && x.player_id === p.id);
+      return { p, n: r.length, best: r.length ? Math.min(...r.map(x => +x.secs)) : null };
+    }).sort((a, b) => b.n - a.n || (a.best || 1e9) - (b.best || 1e9) || a.p.name.localeCompare(b.p.name));
+    $("#lyBoard").replaceChildren(...rows.map(r => el("div", { class: "lyrow" + (S.me && r.p.id === S.me.id ? " me" : "") },
+      el("span", { class: "nm" }, r.p.name),
+      el("span", { class: "bar", "aria-hidden": "true" }, el("i", { style: "width:" + Math.min(100, r.n / L.goal * 100) + "%" })),
+      el("span", { class: "ct" }, r.n + "/" + L.goal),
+      el("span", { class: "bt" }, r.best ? clock(r.best) : "–"))));
+  }
+  document.querySelectorAll("#lyModes button").forEach(b => b.addEventListener("click", () => setLayoutMode(b.dataset.m)));
+  $("#lyAgain").addEventListener("click", () => setLayoutMode("blitz"));
+  $("#lyStudy").addEventListener("click", () => setLayoutMode("study"));
+  $("#lyField").addEventListener("pointerdown", tapLayout);
+  $("#lyPick").addEventListener("change", () => { LY.id = $("#lyPick").value; setLayoutMode("study"); renderLayout(); });
 
   // ---------- G15: first player out in each of a tournament day's 5 games ----------
   const tourneys = () => S.events.filter(e => e.type === "tournament");
