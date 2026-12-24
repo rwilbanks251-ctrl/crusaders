@@ -447,6 +447,48 @@ body.v-home .post.inq .eactions{display:flex;flex-wrap:wrap;gap:4px 14px}
 .ph{position:relative}
 .phpub{position:absolute;left:5px;bottom:5px;background:rgba(0,0,0,.75);color:#fff;font:700 10px/1 var(--f-cond);letter-spacing:.08em;text-transform:uppercase;padding:4px 6px;border-radius:4px}
 .phdlg .dactions{flex-wrap:wrap}
+
+/* layout tab */
+@media (max-width:640px){ nav[data-cols="5"] button{flex-basis:20%;padding-inline:2px} }
+#lyBody{display:flex;flex-direction:column;gap:10px;max-width:640px;width:100%;margin:0 auto}
+.lytop{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.lyttl{display:flex;align-items:center;gap:8px;min-width:0;font-family:var(--f-display);font-size:20px;line-height:1.1}
+.lyttl select{width:auto;min-width:0;font-family:inherit;font-size:16px}
+.lyex{font:700 11px/1 var(--f-cond);letter-spacing:.1em;text-transform:uppercase;background:var(--surface-2);color:var(--ink);border-radius:4px;padding:5px 7px}
+.lymodes{display:inline-flex;background:var(--surface-2);border-radius:8px;padding:3px;flex:none}
+.lymodes button{border:0;background:none;padding:9px 16px;border-radius:6px;cursor:pointer;font:700 14px/1 var(--f-cond);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lymodes button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.lycall{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;background:#111;color:#f0f0f0;border-radius:10px;padding:8px 14px;font-family:var(--f-cond);font-size:14px}
+.lycall strong{font-family:var(--f-display);font-size:32px;line-height:1.1;text-transform:uppercase;letter-spacing:.03em}
+.lycall > span:last-child{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.lycall b{font-size:18px;font-variant-numeric:tabular-nums}
+.lycall i{font-style:normal;color:#b0b0b0}
+.lycall.bad{animation:lybad .45s}
+@keyframes lybad{0%,60%{background:var(--red)}100%{background:#111}}
+.lywrap{position:relative;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;justify-content:center}
+#lyField{display:block;width:100%;height:auto;max-height:calc(100dvh - var(--navh) - 84px);touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.playing #lyField{max-height:calc(100dvh - var(--navh) - 146px);cursor:pointer}
+.lyslot rect{fill:#fff;stroke:#111;stroke-width:1.5}
+.lyslot text{font:600 21px "Barlow Condensed","Arial Narrow",sans-serif;fill:#111}
+.lyslot{visibility:hidden;pointer-events:none}
+.lyslot.on{visibility:visible}
+.lydone{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.72);padding:14px}
+.lydone > div{background:var(--surface);color:var(--ink);border-radius:12px;padding:20px;text-align:center;width:min(320px,100%)}
+.lydone h3{margin:0;font-family:var(--f-display);font-size:26px}
+.lydone p{margin:6px 0 0;font-size:17px;font-variant-numeric:tabular-nums}
+.lydone .w{font-size:14px;color:var(--muted)}
+.lybtns{display:flex;gap:8px;margin-top:16px}
+.lybtns .btn{flex:1;white-space:nowrap}
+.playing .lyboard{display:none}
+.lyboard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.lybh{font:700 14px/1.2 var(--f-cond);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
+.lyrow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(40px,1fr) 44px 40px;align-items:center;gap:10px;padding:6px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.lyrow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lyrow.me .nm{font-weight:700}
+.lyrow .ct,.lyrow .bt{text-align:right}
+.lyrow .bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.lyrow .bar i{display:block;height:100%;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){.lycall.bad{animation:none;background:var(--red)}}
 </style>
 </head>
 <body class="is-login">
@@ -504,6 +546,22 @@ body.v-home .post.inq .eactions{display:flex;flex-wrap:wrap;gap:4px 14px}
           <input type="file" id="photoFiles" accept="image/*" multiple hidden></div>
         <div class="meta" id="photoMsg"></div>
         <div class="phgrid" id="photoGrid"></div>
+      </section>
+
+      <section id="view-layout" hidden>
+        <div class="empty" id="lyEmpty" hidden>No layout loaded yet.</div>
+        <div id="lyBody">
+          <div class="lytop">
+            <div class="lyttl"><span id="lyName"></span><select id="lyPick" aria-label="Layout" hidden></select><span class="lyex" id="lyEx" hidden>Example</span></div>
+            <div class="lymodes" id="lyModes" role="group" aria-label="Mode"><button type="button" data-m="study" aria-pressed="true">Study</button><button type="button" data-m="blitz" aria-pressed="false">Blitz</button></div>
+          </div>
+          <div class="lycall" id="lyCall" hidden><span id="lyMiss"></span><strong id="lyCallName" aria-live="polite"></strong><span><b id="lyTime">0:00</b><i id="lyLeft"></i></span></div>
+          <div class="lywrap"><svg id="lyField" role="application" aria-label="Field layout. In Blitz, tap the bunker that is called."></svg>
+            <div class="lydone" id="lyDone" hidden><div><h3 id="lyDoneT"></h3><p id="lyDoneN"></p><p class="w" id="lyDoneW"></p>
+              <div class="lybtns"><button class="btn" type="button" id="lyAgain">Run it again</button><button class="btn ghost" type="button" id="lyStudy">Study</button></div></div></div>
+          </div>
+          <div class="lyboard"><div class="lybh" id="lyGoal"></div><div id="lyBoard"></div></div>
+        </div>
       </section>
 
       <section id="view-g15" hidden>
@@ -568,6 +626,7 @@ body.v-home .post.inq .eactions{display:flex;flex-wrap:wrap;gap:4px 14px}
     <button type="button" data-view="schedule">Schedule</button>
     <button type="button" data-view="bulletin">Bulletin</button>
     <button type="button" data-view="photos">Photos</button>
+    <button type="button" data-view="layout">Layout</button>
     <button type="button" data-view="g15" class="g15tab" data-admin hidden>G15</button>
     <button type="button" data-view="attendance" data-admin hidden>Attendance</button>
     <button type="button" data-view="roster">Roster</button>
@@ -703,8 +762,8 @@ body.v-home .post.inq .eactions{display:flex;flex-wrap:wrap;gap:4px 14px}
   <div class="dactions"><button type="button" class="btn ghost" id="meOut">Log out</button><div class="spacer"></div><button type="button" class="btn ghost" data-close>Close</button><button type="submit" class="btn" id="meSave">Change password</button></div>
 </form></dialog>
 
-<script src="config.js?v=45"></script>
+<script src="config.js?v=46"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="app.js?v=45"></script>
+<script src="app.js?v=46"></script>
 </body>
 </html>
